@@ -1,4 +1,5 @@
 import type { Permission, UserRole } from '../../shared/types/index.js';
+import type { UserSubscriptionSummary } from '../subscription/subscription-service.js';
 
 export interface CreateUserPayload {
   username?: string;
@@ -6,6 +7,7 @@ export interface CreateUserPayload {
   password?: string;
   role?: UserRole;
   permissions?: Permission[];
+  validityDays?: number;
 }
 
 export interface UpdateUserPayload {
@@ -13,6 +15,7 @@ export interface UpdateUserPayload {
   email?: string;
   role?: UserRole;
   permissions?: Permission[];
+  validityDays?: number | null;
 }
 
 export interface UserPublicData {
@@ -26,4 +29,6 @@ export interface UserPublicData {
   lastLogin: Date | null;
   banned: boolean | null;
   deviceSecret: string | null;
+  validUntil: Date | null;
+  subscription: UserSubscriptionSummary | null;
 }

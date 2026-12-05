@@ -13,6 +13,9 @@ export interface LoginResponseData {
 
 export const authApi = {
   login: (username: string, password: string) => api.post('/auth/login', { username, password }),
+  register: (username: string, email: string, password: string) =>
+    api.post('/auth/register', { username, email, password }),
+  registerStatus: () => api.get('/auth/register/status'),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>

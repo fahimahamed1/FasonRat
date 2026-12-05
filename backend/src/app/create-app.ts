@@ -10,6 +10,7 @@ import { registerSwagger, registerDocsEndpoints } from './plugins/swagger.js';
 import { registerMetricsEndpoint } from './plugins/metrics-endpoint.js';
 import { errorHandler } from './plugins/error-handler.js';
 import { setupGuard } from './guards/setup-guard.js';
+import { subscriptionGuard } from './guards/subscription-guard.js';
 import { registerRoutes } from './registry.js';
 import { log } from '../shared/logger/index.js';
 
@@ -32,6 +33,7 @@ export async function createApp(): Promise<FastifyInstance> {
   app.decorate('auth', authMiddleware);
   app.decorate('deviceTokenGuard', deviceTokenGuard);
   app.addHook('onRequest', setupGuard);
+  app.addHook('onRequest', subscriptionGuard);
 
   app.get(
     '/api/health',

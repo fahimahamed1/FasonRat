@@ -17,6 +17,12 @@ export const setDeviceSecretSchema = z.object({
 
 export type SetDeviceSecretBody = z.infer<typeof setDeviceSecretSchema>;
 
-export const ALLOWED_CONFIG_KEYS = ['logger.console.enabled', 'build.showServerUrl'] as const;
+export const ALLOWED_CONFIG_KEYS = [
+  'logger.console.enabled',
+  'build.showServerUrl',
+  'security.allowRegistration',
+  'telegram.enabled',
+  'telegram.botToken',
+] as const;
 
 export type AllowedConfigKey = (typeof ALLOWED_CONFIG_KEYS)[number];

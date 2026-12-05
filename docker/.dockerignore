@@ -8,7 +8,6 @@ frontend/dist/
 backend/dist/
 
 backend/data/
-backend/drizzle/
 
 .git/
 .gitignore

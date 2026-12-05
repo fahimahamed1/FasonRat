@@ -4,6 +4,7 @@ WORKDIR /app/frontend
 COPY frontend/package.json ./
 RUN npm install --no-audit --no-fund --no-package-lock
 COPY frontend/ ./
+COPY project.config.json /app/project.config.json
 RUN npm run build
 
 FROM node:24-slim AS backend-build

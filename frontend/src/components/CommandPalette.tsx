@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
-import { NAV_ITEMS } from '@/config/navigation';
+import { getNavItems } from '@/config/navigation';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Search, LayoutDashboard, CornerDownLeft } from 'lucide-react';
 import { cn } from '@/shared/utils';
@@ -20,7 +20,8 @@ export function CommandPalette() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const { hasPermission } = useAuthStore();
+  const { hasPermission, user } = useAuthStore();
+  const subscriptionEnabled = user?.subscriptionEnabled === true;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -43,7 +44,7 @@ export function CommandPalette() {
 
   const commands = useMemo<CommandItem[]>(() => {
     const items: CommandItem[] = [];
-    const navItems = NAV_ITEMS.filter((item) => hasPermission(item.permission));
+    const navItems = getNavItems(hasPermission, subscriptionEnabled, user?.role);
     for (const item of navItems) {
       items.push({
         label: item.label,
@@ -53,7 +54,7 @@ export function CommandPalette() {
       });
     }
     return items;
-  }, [hasPermission, navigate]);
+  }, [hasPermission, subscriptionEnabled, user?.role, navigate]);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return commands;

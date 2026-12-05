@@ -69,7 +69,7 @@ export function SetupRoute({ children }: { children: React.ReactNode }) {
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isChecking } = useAuthStore();
   if (isChecking) return <LoadingSpinner />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return <Navigate to="/home" replace />;
   return <>{children}</>;
 }
 
@@ -85,5 +85,13 @@ export function PermissionRoute({ permission, children }: { permission: Permissi
   if (isChecking) return <LoadingSpinner />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (!hasPermission(permission)) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+export function UserRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isChecking, user } = useAuthStore();
+  if (isChecking) return <LoadingSpinner />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user?.role === 'admin') return <Navigate to="/" replace />;
   return <>{children}</>;
 }

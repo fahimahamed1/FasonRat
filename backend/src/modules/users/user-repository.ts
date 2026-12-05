@@ -6,6 +6,8 @@ import type { Permission, UserRole } from '../../shared/types/index.js';
 import { resolvePermissions } from '../../shared/types/index.js';
 import { removeApk, removeObjects } from '../../core/storage/index.js';
 import { listClientFileStoragePaths } from '../devices/file-repository.js';
+import { listScreenshotPathsByUser } from '../subscription/subscription-repository.js';
+import { removeScreenshots } from '../subscription/subscription-storage.js';
 
 export {
   getUserDeviceSecret,
@@ -51,6 +53,7 @@ export function getAllUsers(): Array<User> {
       isDefault: user.isDefault,
       lastLogin: user.lastLogin,
       deviceSecret: user.deviceSecret,
+      validUntil: user.validUntil,
     })
     .from(user)
     .orderBy(desc(user.createdAt))
@@ -69,6 +72,7 @@ export function updateUser(
     banned?: boolean;
     banReason?: string | null;
     banExpires?: Date | null;
+    validUntil?: Date | null;
   },
 ): boolean {
   const d = getDb();
@@ -95,10 +99,12 @@ export function deleteUser(id: string): string[] {
     const paths = listClientFileStoragePaths(dev.id);
     if (paths.length > 0) removeObjects(paths);
   }
+  const screenshotPaths = listScreenshotPathsByUser(id);
   withTransaction(() => {
     d.delete(buildRecords).where(eq(buildRecords.userId, id)).run();
     d.delete(user).where(eq(user.id, id)).run();
   });
+  if (screenshotPaths.length > 0) removeScreenshots(screenshotPaths);
   removeApk(id);
   return affectedDevices.map((d) => d.id);
 }

@@ -15,6 +15,8 @@ export const envSchema = z.object({
     .positive()
     .default(100 * 1024 * 1024 * 1024),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+
+  TELEGRAM_API_BASE: z.string().url().default('https://api.telegram.org'),
 });
 
 export type EnvSchema = z.infer<typeof envSchema>;

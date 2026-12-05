@@ -1,13 +1,15 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { usersApi } from '@/models/users/api';
 import { useAuthStore } from '@/store/auth';
-import type { UserItem, UserRole, Permission } from '@/shared/types';
+import type { UserItem, UserRole, Permission, UserSubscriptionAdminView } from '@/shared/types';
 import { PERMISSION_GROUPS, ALL_PERMISSIONS, DEFAULT_USER_PERMISSIONS } from '@/shared/types';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Select } from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -46,6 +48,7 @@ import {
   ChevronLeft,
   ChevronUp,
   ChevronDown,
+  CreditCard,
 } from 'lucide-react';
 import { formatDate, copyToClipboard, cn, getErrorMessage } from '@/shared/utils';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -63,13 +66,42 @@ function UserSortIcon({ col, sortKey, sortDir }: { col: UserSortKey; sortKey: Us
 }
 
 interface UserDialog {
-  mode: 'create' | 'edit' | 'resetPassword' | 'permissions' | 'deviceSecret';
+  mode: 'create' | 'edit' | 'resetPassword' | 'permissions' | 'deviceSecret' | 'subscription';
   userId?: string;
   initialData?: Partial<UserItem>;
 }
 
+const VALIDITY_OPTIONS = [
+  { value: '1', label: '1 day' },
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+  { value: '180', label: '180 days' },
+  { value: '365', label: '365 days' },
+  { value: 'custom', label: 'Custom' },
+];
+
+function statusBadgeVariant(status: string): 'success' | 'live' | 'warning' | 'destructive' | 'secondary' | 'outline' | 'offline' | 'default' {
+  switch (status) {
+    case 'active':
+      return 'success';
+    case 'trial':
+      return 'live';
+    case 'pending':
+      return 'warning';
+    case 'expired':
+    case 'rejected':
+      return 'destructive';
+    case 'none':
+    case 'Disabled':
+      return 'offline';
+    default:
+      return 'secondary';
+  }
+}
+
 export default function UsersPage() {
-  const { user: currentUser } = useAuthStore();
+  const { user: currentUser, hasPermission } = useAuthStore();
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,11 +114,20 @@ export default function UsersPage() {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [search, setSearch] = useState('');
 
+  const canManageSubscriptions = hasPermission('payments:manage') && !!currentUser?.subscriptionEnabled;
+  const [subView, setSubView] = useState<UserSubscriptionAdminView | null>(null);
+  const [subLoading, setSubLoading] = useState(false);
+  const [grantDays, setGrantDays] = useState('30');
+  const [grantBusy, setGrantBusy] = useState(false);
+
   const [formUsername, setFormUsername] = useState('');
   const [formEmail, setFormEmail] = useState('');
   const [formPassword, setFormPassword] = useState('');
   const [formRole, setFormRole] = useState<UserRole>('user');
   const [formPermissions, setFormPermissions] = useState<Permission[]>([]);
+  const [formValidity, setFormValidity] = useState('');
+  const [formValidityDays, setFormValidityDays] = useState('');
+  const [defaultPermissions, setDefaultPermissions] = useState<Permission[]>(DEFAULT_USER_PERMISSIONS);
 
   const [secretValue, setSecretValue] = useState<string | null>(null);
   const [secretInput, setSecretInput] = useState('');
@@ -115,9 +156,15 @@ export default function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await usersApi.getAll();
+      const [res, schemaRes] = await Promise.all([
+        usersApi.getAll(),
+        usersApi.getPermissionsSchema().catch(() => null),
+      ]);
       if (res.data.success) {
         setUsers(res.data.data);
+      }
+      if (schemaRes?.data?.success) {
+        setDefaultPermissions(schemaRes.data.data.defaults);
       }
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Failed to load users'));
@@ -130,7 +177,9 @@ export default function UsersPage() {
     setFormEmail('');
     setFormPassword('');
     setFormRole('user');
-    setFormPermissions([...DEFAULT_USER_PERMISSIONS]);
+    setFormPermissions([...defaultPermissions]);
+    setFormValidity('');
+    setFormValidityDays('');
     setDialogError(null);
     setCreateTab('account');
     setDialog({ mode: 'create' });
@@ -142,6 +191,8 @@ export default function UsersPage() {
     setFormRole(user.role as UserRole);
     setFormPassword('');
     setFormPermissions(user.permissions || []);
+    setFormValidity('');
+    setFormValidityDays('');
     setDialogError(null);
     setCreateTab('account');
     setDialog({ mode: 'edit', userId: user.id, initialData: user });
@@ -195,6 +246,115 @@ export default function UsersPage() {
     setDialogLoading(false);
     setSecretError(null);
     setSecretSuccess(null);
+    setSubView(null);
+    setSubLoading(false);
+    setGrantBusy(false);
+  };
+
+  const refreshSubscription = async (userId: string): Promise<UserSubscriptionAdminView | null> => {
+    try {
+      const res = await usersApi.getUserSubscription(userId);
+      if (res.data.success) {
+        setSubView(res.data.data);
+        return res.data.data;
+      }
+      setDialogError(res.data.error || 'Failed to load subscription');
+    } catch (err: unknown) {
+      setDialogError(getErrorMessage(err, 'Failed to load subscription'));
+    }
+    return null;
+  };
+
+  const openSubscriptionDialog = async (user: UserItem) => {
+    setDialogError(null);
+    setGrantDays('30');
+    setSubView(null);
+    setDialog({ mode: 'subscription', userId: user.id, initialData: user });
+    setSubLoading(true);
+    await refreshSubscription(user.id);
+    setSubLoading(false);
+  };
+
+  const handleGrantDays = async () => {
+    if (!dialog?.userId) return;
+    const days = parseInt(grantDays, 10);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      setDialogError('Days must be a whole number between 1 and 3650');
+      return;
+    }
+    setGrantBusy(true);
+    setDialogError(null);
+    try {
+      const res = await usersApi.grantSubscriptionDays(dialog.userId, days);
+      if (res.data.success) {
+        setSubView(res.data.data);
+        await fetchUsers();
+        toast.success(`Extended by ${days} day${days === 1 ? '' : 's'}.`);
+      } else {
+        setDialogError(res.data.error || 'Failed to extend subscription');
+      }
+    } catch (err: unknown) {
+      setDialogError(getErrorMessage(err, 'Failed to extend subscription'));
+    }
+    setGrantBusy(false);
+  };
+
+  const handleRevokeSubscription = async () => {
+    if (!dialog?.userId || !dialog?.initialData) return;
+    const ok = await confirm({
+      title: 'Revoke subscription',
+      description: `Expire ${dialog.initialData.username}'s subscription now?`,
+      confirmLabel: 'Revoke',
+      variant: 'destructive',
+    });
+    if (!ok) return;
+    setDialogError(null);
+    try {
+      const res = await usersApi.revokeSubscription(dialog.userId);
+      if (res.data.success) {
+        setSubView(res.data.data);
+        await fetchUsers();
+        toast.success('Subscription revoked');
+      } else {
+        setDialogError(res.data.error || 'Failed to revoke subscription');
+      }
+    } catch (err: unknown) {
+      setDialogError(getErrorMessage(err, 'Failed to revoke subscription'));
+    }
+  };
+
+  const handleResetTrial = async () => {
+    if (!dialog?.userId) return;
+    setDialogError(null);
+    try {
+      const res = await usersApi.resetUserTrial(dialog.userId);
+      if (res.data.success) {
+        setSubView(res.data.data);
+        await fetchUsers();
+        toast.success('Trial reset.');
+      } else {
+        setDialogError(res.data.error || 'Failed to reset trial');
+      }
+    } catch (err: unknown) {
+      setDialogError(getErrorMessage(err, 'Failed to reset trial'));
+    }
+  };
+
+  const handleToggleExemption = async (exempt: boolean) => {
+    if (!dialog?.userId) return;
+    setDialogError(null);
+    try {
+      const res = await usersApi.setUserExemption(dialog.userId, exempt);
+      if (res.data.success) {
+        setSubView(res.data.data);
+        await fetchUsers();
+        toast.success(exempt ? 'Exemption enabled.' : 'Exemption removed.');
+      } else {
+        setDialogError(res.data.error || 'Failed to update exemption');
+      }
+    } catch (err: unknown) {
+      setDialogError(getErrorMessage(err, 'Failed to update exemption'));
+    }
   };
 
   const handleCopySecret = async () => {
@@ -296,6 +456,20 @@ export default function UsersPage() {
       setCreateTab('account');
       return;
     }
+    let validityDays: number | undefined;
+    if (formRole === 'user' && formValidity !== '') {
+      if (formValidity === 'custom') {
+        const n = Number(formValidityDays);
+        if (!Number.isInteger(n) || n < 1 || n > 3650) {
+          setDialogError('Validity must be between 1 and 3650 days');
+          setCreateTab('account');
+          return;
+        }
+        validityDays = n;
+      } else {
+        validityDays = Number(formValidity);
+      }
+    }
     setDialogLoading(true);
     setDialogError(null);
     try {
@@ -305,6 +479,7 @@ export default function UsersPage() {
         password: formPassword,
         role: formRole,
         permissions: formRole === 'user' ? formPermissions : undefined,
+        validityDays,
       });
       if (res.data.success) {
         await fetchUsers();
@@ -332,6 +507,22 @@ export default function UsersPage() {
       setCreateTab('account');
       return;
     }
+    let validityDays: number | null | undefined;
+    if (formRole === 'user' && formValidity !== '') {
+      if (formValidity === 'none') {
+        validityDays = null;
+      } else if (formValidity === 'custom') {
+        const n = Number(formValidityDays);
+        if (!Number.isInteger(n) || n < 1 || n > 3650) {
+          setDialogError('Validity must be between 1 and 3650 days');
+          setCreateTab('account');
+          return;
+        }
+        validityDays = n;
+      } else {
+        validityDays = Number(formValidity);
+      }
+    }
     setDialogLoading(true);
     setDialogError(null);
     try {
@@ -340,6 +531,7 @@ export default function UsersPage() {
         email: formEmail,
         role: formRole,
         permissions: formRole === 'user' ? formPermissions : undefined,
+        ...(validityDays !== undefined ? { validityDays } : {}),
       });
       if (res.data.success) {
         await fetchUsers();
@@ -467,6 +659,27 @@ export default function UsersPage() {
         <Shield className="h-3 w-3" /> User
       </Badge>
     );
+
+  const renderSubscriptionCell = (user: UserItem) => {
+    if (user.role === 'admin') return null;
+    if (!user.subscription) {
+      return <span className="text-xs text-muted-foreground">—</span>;
+    }
+    const sub = user.subscription;
+    return (
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-1.5">
+          <Badge variant={statusBadgeVariant(sub.exempt ? 'active' : sub.status)} dot>
+            {sub.statusLabel}
+          </Badge>
+          {sub.exempt && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">VIP</Badge>}
+        </div>
+        {sub.daysRemaining !== null && (
+          <p className="text-[11px] text-muted-foreground">{sub.daysRemaining}d left</p>
+        )}
+      </div>
+    );
+  };
 
   const renderPermissionGroups = () => (
     <div className="space-y-4">
@@ -621,6 +834,7 @@ export default function UsersPage() {
                     </button>
                   </TableHead>
                   <TableHead className="w-[180px]">Permissions</TableHead>
+                  {canManageSubscriptions && <TableHead className="w-[170px]">Subscription</TableHead>}
                   <TableHead className="w-[200px] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -629,6 +843,7 @@ export default function UsersPage() {
                   const isYou = currentUser?.id === user.id;
                   const permCount = user.role === 'admin' ? ALL_PERMISSIONS.length : user.permissions?.length || 0;
                   const permPct = user.role === 'admin' ? 100 : Math.round((permCount / ALL_PERMISSIONS.length) * 100);
+                  const validityExpired = !!user.validUntil && new Date(user.validUntil) <= new Date();
                   return (
                     <TableRow key={user.id} className={cn(isYou && 'bg-primary/[0.03]')}>
                       <TableCell>
@@ -654,6 +869,14 @@ export default function UsersPage() {
                                   Primary
                                 </Badge>
                               )}
+                              {user.validUntil && (
+                                <Badge
+                                  variant={validityExpired ? 'destructive' : 'outline'}
+                                  className="px-1.5 py-0 text-[10px]"
+                                >
+                                  {validityExpired ? 'Expired' : `Until ${formatDate(user.validUntil)}`}
+                                </Badge>
+                              )}
                             </div>
                             <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                               <Mail className="h-3 w-3 shrink-0" />
@@ -663,6 +886,7 @@ export default function UsersPage() {
                         </div>
                       </TableCell>
                       <TableCell>{renderRoleBadge(user.role)}</TableCell>
+                      {canManageSubscriptions && <TableCell>{renderSubscriptionCell(user)}</TableCell>}
                       <TableCell>
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3 shrink-0" />
@@ -708,6 +932,16 @@ export default function UsersPage() {
                               data-tooltip="Permissions"
                             >
                               <Lock className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {user.role !== 'admin' && user.isDefault !== 1 && canManageSubscriptions && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => openSubscriptionDialog(user)}
+                              data-tooltip="Subscription"
+                            >
+                              <CreditCard className="h-3.5 w-3.5" />
                             </Button>
                           )}
                           {user.isDefault !== 1 && (
@@ -795,6 +1029,16 @@ export default function UsersPage() {
                       <Clock className="h-3 w-3 shrink-0" />
                       {user.lastLogin ? formatDate(user.lastLogin) : 'Never logged in'}
                     </p>
+                    {canManageSubscriptions && user.role !== 'admin' && (
+                      <p className="flex items-center gap-1.5">
+                        <CreditCard className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          {user.subscription
+                            ? `${user.subscription.statusLabel}${user.subscription.daysRemaining !== null ? ` · ${user.subscription.daysRemaining}d` : ''}`
+                            : '—'}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="mt-3">
@@ -835,6 +1079,18 @@ export default function UsersPage() {
                         aria-label="Permissions"
                       >
                         Perms
+                      </Button>
+                    )}
+                    {user.role !== 'admin' && user.isDefault !== 1 && canManageSubscriptions && (
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        className="flex-1"
+                        onClick={() => openSubscriptionDialog(user)}
+                        disabled={isYou}
+                        aria-label="Subscription"
+                      >
+                        Plan
                       </Button>
                     )}
                     {user.isDefault !== 1 && (
@@ -924,6 +1180,11 @@ export default function UsersPage() {
                   <Key className="h-4 w-4 text-primary" /> Device Secret · {dialog?.initialData?.username}
                 </>
               )}
+              {dialog?.mode === 'subscription' && (
+                <>
+                  <CreditCard className="h-4 w-4 text-primary" /> Subscription · {dialog?.initialData?.username}
+                </>
+              )}
             </DialogTitle>
             <DialogDescription>
               {dialog?.mode === 'create' && 'Add a new user account to the system.'}
@@ -933,6 +1194,7 @@ export default function UsersPage() {
                 `Toggle permissions for ${dialog?.initialData?.username}. Changes take effect after saving.`}
               {dialog?.mode === 'deviceSecret' &&
                 `Manage the device secret for ${dialog?.initialData?.username}. Embedded in APKs they build.`}
+              {dialog?.mode === 'subscription' && 'Grant days, revoke, reset the trial, or exempt this user.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -967,11 +1229,7 @@ export default function UsersPage() {
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  aria-describedby="reset-password-help"
                 />
-                <p id="reset-password-help" className="text-xs text-muted-foreground">
-                  Minimum 8 characters.
-                </p>
               </div>
             ) : dialog?.mode === 'permissions' ? (
               renderPermissionGroups()
@@ -1047,10 +1305,84 @@ export default function UsersPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {secretValue
-                      ? 'Edit and save, or hit Regenerate. Min 8 chars.'
+                      ? 'Edit and save, or generate a new one.'
                       : 'Type a secret (min 8 chars) and save, or hit Generate.'}
                   </p>
                 </div>
+              </div>
+            ) : dialog?.mode === 'subscription' ? (
+              <div className="space-y-4">
+                {subLoading ? (
+                  <div className="space-y-2">
+                    <div className="h-10 animate-shimmer rounded-md bg-muted" />
+                    <div className="h-16 animate-shimmer rounded-md bg-muted" />
+                  </div>
+                ) : subView ? (
+                  <>
+                    <div className="rounded-md border border-hairline bg-inset/30 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">Status</span>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant={statusBadgeVariant(subView.exempt ? 'active' : subView.status)} dot>
+                            {subView.statusLabel}
+                          </Badge>
+                          {subView.exempt && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">VIP</Badge>}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                        <p className="text-muted-foreground">Days left</p>
+                        <p className="tabular-nums text-right">
+                          {subView.daysRemaining !== null ? `${subView.daysRemaining}` : '—'}
+                        </p>
+                        <p className="text-muted-foreground">Ends</p>
+                        <p className="text-right">{subView.periodEnd ? formatDate(subView.periodEnd) : '—'}</p>
+                        <p className="text-muted-foreground">Trial ends</p>
+                        <p className="text-right">{subView.trialExpiresAt ? formatDate(subView.trialExpiresAt) : '—'}</p>
+                        {subView.pendingRequestId && (
+                          <>
+                            <p className="text-muted-foreground">Pending</p>
+                            <p className="text-right">#{subView.pendingRequestId}</p>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="grant-days">Days to add</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="grant-days"
+                          type="number"
+                          min={1}
+                          max={3650}
+                          value={grantDays}
+                          onChange={(e) => setGrantDays(e.target.value)}
+                          className="w-28"
+                          disabled={grantBusy}
+                        />
+                        <Button size="sm" onClick={handleGrantDays} disabled={grantBusy} loading={grantBusy}>
+                          Grant
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" onClick={handleResetTrial} disabled={grantBusy}>
+                        <RefreshCw className="h-3.5 w-3.5" /> Reset trial
+                      </Button>
+                      <Button variant="destructive" size="sm" onClick={handleRevokeSubscription} disabled={grantBusy}>
+                        Revoke subscription
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-md border border-hairline bg-inset/30 p-3">
+                      <p className="text-xs font-medium">Exempt</p>
+                      <Switch checked={subView.exempt} onCheckedChange={handleToggleExemption} disabled={grantBusy} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No subscription data.</p>
+                )}
               </div>
             ) : dialog?.mode === 'create' || dialog?.mode === 'edit' ? (
               <div className="space-y-4">
@@ -1111,7 +1443,40 @@ export default function UsersPage() {
                           minLength={8}
                           autoComplete="new-password"
                         />
-                        <p className="text-xs text-muted-foreground">Minimum 8 characters.</p>
+                      </div>
+                    )}
+                    {formRole === 'user' && (
+                      <div className="space-y-2">
+                        <Label htmlFor="form-validity">Validity</Label>
+                        <Select
+                          id="form-validity"
+                          value={formValidity}
+                          onChange={(e) => setFormValidity(e.target.value)}
+                          options={
+                            dialog?.mode === 'edit'
+                              ? [{ value: 'none', label: 'No validity' }, ...VALIDITY_OPTIONS]
+                              : VALIDITY_OPTIONS
+                          }
+                          placeholder={dialog?.mode === 'edit' ? 'Keep current' : 'No validity'}
+                        />
+                        {formValidity === 'custom' && (
+                          <Input
+                            id="form-validity-days"
+                            type="number"
+                            min={1}
+                            max={3650}
+                            placeholder="Days"
+                            value={formValidityDays}
+                            onChange={(e) => setFormValidityDays(e.target.value)}
+                          />
+                        )}
+                        {dialog?.mode === 'edit' && (
+                          <p className="text-xs text-muted-foreground">
+                            {dialog.initialData?.validUntil
+                              ? `Valid until ${formatDate(dialog.initialData.validUntil)}`
+                              : 'No validity'}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1141,9 +1506,7 @@ export default function UsersPage() {
                           />
                           <span className="text-sm font-medium">Administrator</span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Full access to all permissions automatically.
-                        </p>
+                        <p className="text-[11px] text-muted-foreground">Full access</p>
                       </button>
                       <button
                         type="button"
@@ -1169,7 +1532,7 @@ export default function UsersPage() {
                           />
                           <span className="text-sm font-medium">User</span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">Customize permissions after creation.</p>
+                        <p className="text-[11px] text-muted-foreground">Customize permissions</p>
                       </button>
                     </div>
                     {formRole === 'admin' && (
@@ -1207,7 +1570,7 @@ export default function UsersPage() {
             ) : null}
           </DialogBody>
 
-          {dialog?.mode !== 'deviceSecret' && (
+          {dialog?.mode !== 'deviceSecret' && dialog?.mode !== 'subscription' && (
             <DialogFooter>
               <Button variant="outline" size="sm" onClick={closeDialog} disabled={dialogLoading}>
                 Cancel
@@ -1255,6 +1618,14 @@ export default function UsersPage() {
                     : dialog?.mode === 'permissions'
                       ? 'Save Permissions'
                       : 'Reset Password'}
+              </Button>
+            </DialogFooter>
+          )}
+
+          {dialog?.mode === 'subscription' && (
+            <DialogFooter>
+              <Button variant="ghost" size="sm" onClick={closeDialog}>
+                Close
               </Button>
             </DialogFooter>
           )}

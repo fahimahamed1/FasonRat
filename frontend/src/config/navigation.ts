@@ -19,10 +19,11 @@ import {
   Download,
   Server,
   Monitor,
-  Search,
   Keyboard,
   Lock,
   ShieldAlert,
+  CreditCard,
+  Receipt,
 } from 'lucide-react';
 import type { Permission } from '@/shared/types';
 
@@ -31,7 +32,9 @@ export interface NavItem {
   icon: typeof MonitorDot;
   label: string;
   end: boolean;
-  permission: Permission;
+  permission: Permission | null;
+  subscriptionOnly?: boolean;
+  userOnly?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -41,10 +44,28 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/builder', icon: Wrench, label: 'Builder', end: false, permission: 'builder:access' },
   { to: '/settings', icon: Settings, label: 'Settings', end: false, permission: 'settings:view' },
   { to: '/logs', icon: FileText, label: 'Logs', end: false, permission: 'logs:view' },
+  { to: '/plan', icon: CreditCard, label: 'Plan', end: false, permission: null, subscriptionOnly: true, userOnly: true },
+  {
+    to: '/payments',
+    icon: Receipt,
+    label: 'Payments',
+    end: false,
+    permission: 'payments:manage',
+    subscriptionOnly: true,
+  },
 ];
 
-export function getNavItems(hasPermission: (perm: Permission) => boolean): NavItem[] {
-  return NAV_ITEMS.filter((item) => hasPermission(item.permission));
+export function getNavItems(
+  hasPermission: (perm: Permission) => boolean,
+  subscriptionEnabled: boolean,
+  role?: 'admin' | 'user',
+): NavItem[] {
+  return NAV_ITEMS.filter((item) => {
+    if (item.subscriptionOnly && !subscriptionEnabled) return false;
+    if (item.userOnly && role === 'admin') return false;
+    if (item.permission && !hasPermission(item.permission)) return false;
+    return true;
+  });
 }
 
 export interface DeviceTabItem {

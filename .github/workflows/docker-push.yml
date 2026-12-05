@@ -13,34 +13,36 @@ jobs:
   build-and-push:
     name: Build & Push
     runs-on: ubuntu-latest
+    env:
+      PUSH_ENABLED: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Get version
         id: version
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          REPO_NAME=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
+          REPO_NAME=$(node -p "require('./package.json').name")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "repo_name=$REPO_NAME" >> $GITHUB_OUTPUT
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to Docker Hub
-        if: ${{ github.event.inputs.push_image == 'true' }}
-        uses: docker/login-action@v3
+        if: ${{ github.event.inputs.push_image == 'true' && env.PUSH_ENABLED == 'true' }}
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
-          images: ${{ github.event.inputs.push_image == 'true' && format('{0}/{1}', secrets.DOCKERHUB_USERNAME, steps.version.outputs.repo_name) || steps.version.outputs.repo_name }}
+          images: ${{ env.PUSH_ENABLED == 'true' && format('{0}/{1}', secrets.DOCKERHUB_USERNAME, steps.version.outputs.repo_name) || steps.version.outputs.repo_name }}
           tags: |
             type=raw,value=latest
             type=raw,value=${{ steps.version.outputs.version }}
@@ -51,6 +53,7 @@ jobs:
           echo "Image Name   : ${{ steps.version.outputs.repo_name }}"
           echo "Version      : ${{ steps.version.outputs.version }}"
           echo "Push to Hub  : ${{ github.event.inputs.push_image }}"
+          echo "Credentials  : ${{ env.PUSH_ENABLED == 'true' && 'configured' || 'missing (set DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets)' }}"
           echo "Dockerfile   : docker/Dockerfile"
           echo ""
           echo "Tags:"
@@ -60,12 +63,12 @@ jobs:
         run: cp docker/.dockerignore .dockerignore
 
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/Dockerfile
-          push: ${{ github.event.inputs.push_image == 'true' }}
-          load: ${{ github.event.inputs.push_image != 'true' }}
+          push: ${{ github.event.inputs.push_image == 'true' && env.PUSH_ENABLED == 'true' }}
+          load: ${{ !(github.event.inputs.push_image == 'true' && env.PUSH_ENABLED == 'true') }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -73,8 +76,8 @@ jobs:
           platforms: linux/amd64
 
       - name: Update Docker Hub Overview
-        if: ${{ github.event.inputs.push_image == 'true' }}
-        uses: peter-evans/dockerhub-description@v4
+        if: ${{ github.event.inputs.push_image == 'true' && env.PUSH_ENABLED == 'true' }}
+        uses: peter-evans/dockerhub-description@v5
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}

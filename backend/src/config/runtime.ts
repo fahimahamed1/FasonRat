@@ -29,6 +29,7 @@ export const defaultConfig: ServerConfig = {
     sessionTimeout: 86_400_000,
     loginAttempts: 5,
     loginLockout: 900_000,
+    allowRegistration: false,
   },
   logger: {
     maxDbLogs: 10_000,
@@ -39,6 +40,10 @@ export const defaultConfig: ServerConfig = {
     console: {
       enabled: true,
     },
+  },
+  telegram: {
+    enabled: false,
+    botToken: '',
   },
 };
 

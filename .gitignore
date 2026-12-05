@@ -51,3 +51,6 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Build info
+*.tsbuildinfo

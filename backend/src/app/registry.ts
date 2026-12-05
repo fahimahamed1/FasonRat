@@ -10,6 +10,10 @@ import { builderRoutes } from '../modules/builder/builder-routes.js';
 import { fileRoutes } from '../modules/files/files-routes.js';
 import { statsRoutes } from '../modules/stats/stats-routes.js';
 import { updateRoutes } from '../modules/update/update-routes.js';
+import { subscriptionRoutes } from '../modules/subscription/subscription-routes.js';
+import { paymentsRoutes } from '../modules/payments/payments-routes.js';
+import { notificationsRoutes } from '../modules/notifications/notifications-routes.js';
+import { telegramRoutes } from '../modules/telegram/telegram-routes.js';
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(setupRoutes);
@@ -23,4 +27,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(fileRoutes);
   await app.register(statsRoutes);
   await app.register(updateRoutes);
+  await app.register(subscriptionRoutes);
+  await app.register(paymentsRoutes);
+  await app.register(notificationsRoutes);
+  await app.register(telegramRoutes);
 }

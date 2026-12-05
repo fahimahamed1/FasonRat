@@ -138,3 +138,32 @@ export function getPaginatedClientFiles(clientId: string, fileType: string, limi
     .get();
   return { items, total: (totalRow as { count: number } | null)?.count ?? 0 };
 }
+
+const transferColumns = {
+  id: clientFiles.id,
+  originalName: clientFiles.originalName,
+  mimeType: clientFiles.mimeType,
+  storagePath: clientFiles.storagePath,
+  fileSize: clientFiles.fileSize,
+  createdAt: clientFiles.createdAt,
+};
+
+export interface ClientFileTransferRow {
+  id: number;
+  originalName: string;
+  mimeType: string | null;
+  storagePath: string;
+  fileSize: number | null;
+  createdAt: Date | null;
+}
+
+export function getClientFileRowsForTransfer(clientId: string, fileType: string, limit?: number, offset = 0): ClientFileTransferRow[] {
+  const d = getDb();
+  const base = d
+    .select(transferColumns)
+    .from(clientFiles)
+    .where(and(eq(clientFiles.clientId, clientId), eq(clientFiles.fileType, fileType)))
+    .orderBy(desc(clientFiles.createdAt));
+  const rows = limit != null ? base.limit(limit).offset(offset).all() : base.all();
+  return rows as ClientFileTransferRow[];
+}

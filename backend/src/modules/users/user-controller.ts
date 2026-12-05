@@ -3,6 +3,8 @@ import { getRequestUser } from '../../core/auth/index.js';
 import type { Permission } from '../../shared/types/index.js';
 import {
   getPermissionsSchema as getPermissionsSchemaSvc,
+  getDefaultPermissions as getDefaultPermissionsSvc,
+  setDefaultPermissions as setDefaultPermissionsSvc,
   listUsers as listUsersSvc,
   createUser as createUserSvc,
   updateUser as updateUserSvc,
@@ -18,6 +20,16 @@ import type { CreateUserPayload, UpdateUserPayload } from './user-types.js';
 export async function getPermissionsSchema(_request: FastifyRequest, _reply: FastifyReply) {
   const data = getPermissionsSchemaSvc();
   return { success: true, data };
+}
+
+export async function getDefaultPermissions(_request: FastifyRequest, _reply: FastifyReply) {
+  return { success: true, data: { permissions: getDefaultPermissionsSvc() } };
+}
+
+export async function setDefaultPermissions(request: FastifyRequest, _reply: FastifyReply) {
+  const { permissions } = (request.body || {}) as { permissions?: Permission[] };
+  const data = setDefaultPermissionsSvc(permissions ?? []);
+  return { success: true, message: 'Default permissions updated', data: { permissions: data } };
 }
 
 export async function listUsers(_request: FastifyRequest, _reply: FastifyReply) {

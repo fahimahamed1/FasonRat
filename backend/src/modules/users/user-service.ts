@@ -3,7 +3,7 @@ import { HttpError } from '../../shared/errors/index.js';
 import { eq, and, sql, ne } from 'drizzle-orm';
 import { hashPasswordScrypt } from '../../shared/utils/index.js';
 import { getDb, withTransaction } from '../../db/client.js';
-import { user as userTable, account as accountTable, session as sessionTable } from '../../db/schema/index.js';
+import { user as userTable, account as accountTable, session as sessionTable, settings } from '../../db/schema/index.js';
 import {
   ALL_PERMISSIONS,
   DEFAULT_USER_PERMISSIONS,
@@ -20,6 +20,7 @@ import {
 import { addLog } from '../../shared/audit/index.js';
 import { errMsg } from '../../shared/logger/index.js';
 import { socketService } from '../../core/socket/socket-service.js';
+import { getUserSubscriptionSummary } from '../subscription/subscription-service.js';
 import {
   getUserById,
   getAllUsers,
@@ -37,11 +38,45 @@ export interface PermissionsSchema {
   defaults: Permission[];
 }
 
+const DEFAULT_PERMISSIONS_KEY = 'users.defaultPermissions';
+
+export function getDefaultPermissions(): Permission[] {
+  try {
+    const row = getDb()
+      .select({ value: settings.value })
+      .from(settings)
+      .where(eq(settings.key, DEFAULT_PERMISSIONS_KEY))
+      .get();
+    if (!row) return [...DEFAULT_USER_PERMISSIONS];
+    const parsed: unknown = JSON.parse(row.value);
+    if (!Array.isArray(parsed)) return [...DEFAULT_USER_PERMISSIONS];
+    const valid = parsed.filter((p: string) => ALL_PERMISSIONS.includes(p as Permission)) as Permission[];
+    return Array.from(new Set(valid));
+  } catch {
+    return [...DEFAULT_USER_PERMISSIONS];
+  }
+}
+
+export function setDefaultPermissions(permissions: Permission[]): Permission[] {
+  if (!Array.isArray(permissions)) {
+    throw new HttpError(400, 'Permissions must be an array');
+  }
+  const valid = Array.from(new Set(permissions.filter((p) => ALL_PERMISSIONS.includes(p)))) as Permission[];
+  const value = JSON.stringify(valid);
+  getDb()
+    .insert(settings)
+    .values({ key: DEFAULT_PERMISSIONS_KEY, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } })
+    .run();
+  addLog('ADMIN', 'PERMISSIONS', 'Default user permissions updated', JSON.stringify({ permissions: valid }));
+  return valid;
+}
+
 export function getPermissionsSchema(): PermissionsSchema {
   return {
     permissions: ALL_PERMISSIONS,
     groups: PERMISSION_GROUPS,
-    defaults: DEFAULT_USER_PERMISSIONS,
+    defaults: getDefaultPermissions(),
   };
 }
 
@@ -57,14 +92,16 @@ export function listUsers(): UserPublicData[] {
     lastLogin: u.lastLogin,
     banned: u.banned,
     deviceSecret: u.deviceSecret ? '***' : null,
+    validUntil: u.validUntil ?? null,
+    subscription: u.role === 'admin' ? null : getUserSubscriptionSummary(u.id),
   }));
 }
 
 export async function createUser(
   payload: CreateUserPayload,
   requestingUser: SessionUser,
-): Promise<{ id: string; username: string; email: string; role: UserRole; deviceSecret: string }> {
-  const { username, email, password, role, permissions: reqPermissions } = payload;
+): Promise<{ id: string; username: string; email: string; role: UserRole; deviceSecret: string; validUntil: Date | null }> {
+  const { username, email, password, role, permissions: reqPermissions, validityDays } = payload;
   if (!username || !email || !password) {
     throw new HttpError(400, 'Username, email, and password are required');
   }
@@ -119,9 +156,13 @@ export async function createUser(
   const perms =
     userRole === 'admin'
       ? JSON.stringify(ALL_PERMISSIONS)
-      : JSON.stringify(userPermissions || DEFAULT_USER_PERMISSIONS);
+      : JSON.stringify(userPermissions || getDefaultPermissions());
   const deviceSecret = crypto.randomBytes(24).toString('base64url');
   const now = new Date();
+  const validUntil =
+    validityDays !== undefined && Number.isInteger(validityDays) && validityDays >= 1
+      ? new Date(now.getTime() + validityDays * 86_400_000)
+      : null;
   try {
     withTransaction(() => {
       d.insert(userTable)
@@ -135,6 +176,7 @@ export async function createUser(
           permissions: perms,
           isDefault: 0,
           deviceSecret,
+          validUntil,
           createdAt: now,
           updatedAt: now,
         })
@@ -159,11 +201,12 @@ export async function createUser(
     email: email.toLowerCase(),
     role: userRole,
     deviceSecret,
+    validUntil,
   };
 }
 
 export function updateUser(id: string, payload: UpdateUserPayload, requestingUser: SessionUser): void {
-  const { username, email, role, permissions: reqPermissions } = payload;
+  const { username, email, role, permissions: reqPermissions, validityDays } = payload;
   const existingUser = getUserById(id);
   if (!existingUser) {
     throw new HttpError(404, 'User not found');
@@ -177,7 +220,7 @@ export function updateUser(id: string, payload: UpdateUserPayload, requestingUse
   if (id === requestingUser.userId && reqPermissions !== undefined) {
     throw new HttpError(403, 'Cannot modify your own permissions');
   }
-  const updates: { username?: string; email?: string; role?: UserRole; permissions?: string } = {};
+  const updates: { username?: string; email?: string; role?: UserRole; permissions?: string; validUntil?: Date | null } = {};
   if (username !== undefined) {
     const validation = validateUsername(username);
     if (!validation.valid) {
@@ -230,7 +273,7 @@ export function updateUser(id: string, payload: UpdateUserPayload, requestingUse
     if (role === 'admin') {
       updates.permissions = JSON.stringify(ALL_PERMISSIONS);
     } else if (role === 'user' && !reqPermissions) {
-      updates.permissions = JSON.stringify(DEFAULT_USER_PERMISSIONS);
+      updates.permissions = JSON.stringify(getDefaultPermissions());
     }
   }
   if (
@@ -251,6 +294,12 @@ export function updateUser(id: string, payload: UpdateUserPayload, requestingUse
       new Set(reqPermissions.filter((p: string) => ALL_PERMISSIONS.includes(p as Permission))),
     );
     updates.permissions = JSON.stringify(validPerms);
+  }
+  if (validityDays !== undefined) {
+    updates.validUntil =
+      validityDays === null
+        ? null
+        : new Date(Date.now() + validityDays * 86_400_000);
   }
   if (Object.keys(updates).length === 0) {
     throw new HttpError(400, 'No fields to update');

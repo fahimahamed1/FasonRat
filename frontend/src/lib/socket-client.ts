@@ -180,6 +180,10 @@ export function initAdminSocket(onDeviceChange?: DeviceChangeCallback): Socket {
     },
   );
 
+  s.on('subscription:changed', () => {
+    window.dispatchEvent(new CustomEvent('subscription:settings-changed'));
+  });
+
   adminSocket = s;
   return s;
 }

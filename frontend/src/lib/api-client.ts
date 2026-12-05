@@ -16,8 +16,9 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const AUTH_WHITELIST = ['/auth/login', '/auth/logout', '/auth/me'];
+const AUTH_WHITELIST = ['/auth/login', '/auth/logout', '/auth/me', '/auth/register', '/auth/register/status'];
 let unauthorizedDispatched = false;
+let subscriptionRequiredDispatched = false;
 
 function dispatchUnauthorizedOnce(): void {
   if (unauthorizedDispatched) return;
@@ -31,6 +32,15 @@ function dispatchUnauthorizedOnce(): void {
   }, 2000);
 }
 
+function dispatchSubscriptionRequiredOnce(): void {
+  if (subscriptionRequiredDispatched) return;
+  subscriptionRequiredDispatched = true;
+  window.dispatchEvent(new CustomEvent('subscription:required'));
+  setTimeout(() => {
+    subscriptionRequiredDispatched = false;
+  }, 5000);
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -40,6 +50,9 @@ api.interceptors.response.use(
       if (!isAuthEndpoint) {
         dispatchUnauthorizedOnce();
       }
+    }
+    if (error.response?.status === 403 && error.response?.data?.code === 'SUBSCRIPTION_REQUIRED') {
+      dispatchSubscriptionRequiredOnce();
     }
     return Promise.reject(error);
   },

@@ -48,6 +48,7 @@ export function updateCommandStatus(
     updates.respondedAt = new Date();
     if (summary !== undefined) updates.responseSummary = summary;
   }
+  if (status === 'failed' && summary !== undefined && summary !== '') updates.responseSummary = summary;
   getDb()
     .update(commands)
     .set(updates)

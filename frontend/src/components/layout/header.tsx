@@ -18,6 +18,7 @@ import {
 import { cn } from '@/shared/utils';
 import type { UserRole } from '@/shared/types';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { NotificationsBell } from './NotificationsBell';
 
 const themeOptions = [
   { value: 'light' as const, label: 'Light', icon: Sun },
@@ -33,6 +34,8 @@ const routeLabels: Record<string, string> = {
   '/settings': 'Settings',
   '/logs': 'Logs',
   '/developer': 'Developer Info',
+  '/plan': 'Plan',
+  '/payments': 'Payments',
 };
 
 interface HeaderProps {
@@ -52,7 +55,7 @@ export default function Header({ onMobileMenuOpen, collapsed, onToggleCollapse, 
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate('/home');
   };
 
   const ThemeIcon = resolvedTheme === 'dark' ? Moon : Sun;
@@ -127,6 +130,8 @@ export default function Header({ onMobileMenuOpen, collapsed, onToggleCollapse, 
           </span>
           <span className="text-[11px] font-medium text-muted-foreground">Live</span>
         </div>
+
+        <NotificationsBell />
 
         <DropdownMenu
           align="end"

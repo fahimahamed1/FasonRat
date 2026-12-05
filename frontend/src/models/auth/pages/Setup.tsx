@@ -263,12 +263,6 @@ export default function SetupPage() {
                     <SetupStepRow done={status?.steps.admin} label="Create admin account" icon={Shield} />
                     <SetupStepRow done={status?.steps.deviceSecret} label="Configure device secret" icon={Lock} />
                   </div>
-                  <div className="rounded-md border border-hairline bg-muted/30 p-3 text-xs text-muted-foreground">
-                    <p className="font-medium text-foreground">No config needed</p>
-                    <p className="mt-1.5">
-                      The panel URL is auto-detected, nothing to configure.
-                    </p>
-                  </div>
                   <Button
                     className="w-full"
                     size="lg"
@@ -317,7 +311,7 @@ export default function SetupPage() {
                       <Input
                         id="password"
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Min 8 characters"
+                        placeholder="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
@@ -339,7 +333,7 @@ export default function SetupPage() {
                     <Input
                       id="confirmPassword"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Password again"
+                      placeholder="confirm"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
@@ -362,7 +356,7 @@ export default function SetupPage() {
                   <div className="space-y-1">
                     <h1 className="text-xl font-semibold tracking-tight">Device secret</h1>
                     <p className="text-sm text-muted-foreground">
-                      Used to authenticate devices connecting to the server.
+                      Authenticates devices connecting to the server.
                     </p>
                   </div>
 
@@ -392,13 +386,13 @@ export default function SetupPage() {
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">Auto-generate</span>
+                        <span className="text-sm font-medium">Auto generate</span>
                         <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                           RECOMMENDED
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        A secure secret will be generated on completion.
+                        A secure secret is generated when complete.
                       </p>
                     </div>
                   </button>
@@ -429,14 +423,14 @@ export default function SetupPage() {
                     </div>
                     <div className="flex-1">
                       <span className="text-sm font-medium">Enter manually</span>
-                      <p className="mt-1 text-xs text-muted-foreground">Type your own secret (min 8 chars).</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Enter your own secret</p>
                     </div>
                   </button>
 
                   {deviceSecretMode === 'manual' && (
                     <Input
                       type="text"
-                      placeholder="Min 8 characters"
+                      placeholder="Enter secret"
                       value={deviceSecret}
                       onChange={(e) => setDeviceSecret(e.target.value)}
                       className="font-mono text-sm"
@@ -459,7 +453,7 @@ export default function SetupPage() {
                 <div className="animate-in space-y-4">
                   <div className="space-y-1">
                     <h1 className="text-xl font-semibold tracking-tight">Review & confirm</h1>
-                    <p className="text-sm text-muted-foreground">Quick look at what you set before finishing.</p>
+                    <p className="text-sm text-muted-foreground">Review your settings before finishing.</p>
                   </div>
                   <div className="overflow-hidden rounded-lg border border-hairline divide-y divide-hairline">
                     <ReviewRow label="Username" value={username} />
@@ -472,7 +466,7 @@ export default function SetupPage() {
                   </div>
                   <div className="flex items-start gap-2 rounded-md border border-hairline bg-muted/30 p-3 text-xs text-muted-foreground">
                     <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <p>Save these somewhere safe, you need them to log in.</p>
+                    <p>Keep these safe. You'll need them to log in.</p>
                   </div>
                   <div className="flex gap-2 pt-2">
                     <Button
@@ -502,13 +496,13 @@ export default function SetupPage() {
                   <div className="space-y-1">
                     <h1 className="text-xl font-semibold tracking-tight">Setup complete</h1>
                     <p className="text-sm text-muted-foreground">
-                      Your server is ready. Log in with your admin credentials.
+                      Your server is ready. Sign in with your admin account.
                     </p>
                   </div>
                   {deviceSecret ? (
                     <div className="rounded-lg border border-hairline bg-muted/30 p-3 text-left">
                       <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-                        Your device secret (save this):
+                        Your device secret:
                       </p>
                       <div className="flex items-center gap-2">
                         <code className="flex-1 break-all font-mono text-xs text-foreground">

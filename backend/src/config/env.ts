@@ -43,6 +43,15 @@ export const env = {
   get logLevel(): string {
     return envValue('LOG_LEVEL') ?? 'info';
   },
+  get telegramApiBase(): string {
+    const raw = envValue('TELEGRAM_API_BASE');
+    if (!raw) return 'https://api.telegram.org';
+    try {
+      return new URL(raw).origin;
+    } catch {
+      return 'https://api.telegram.org';
+    }
+  },
   get trustedOrigins(): string[] | null {
     const raw = envValue('TRUSTED_ORIGINS');
     return raw

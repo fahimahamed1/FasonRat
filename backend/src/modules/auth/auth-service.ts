@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
 import { HttpError } from '../../shared/errors/index.js';
 import { eq, and, sql, gt, ne } from 'drizzle-orm';
-import { getDb } from '../../db/client.js';
+import { getDb, withTransaction } from '../../db/client.js';
 import { session as sessionTable, user as userTable, account as accountTable } from '../../db/schema/index.js';
 import { getConfig } from '../../config/index.js';
 import type { SessionUser, UserRole } from '../../shared/types/index.js';
 import { resolvePermissions } from '../../shared/types/index.js';
+import { getDefaultPermissions } from '../users/user-service.js';
 import {
   validateUsername,
   validatePasswordStrength,
@@ -16,7 +17,9 @@ import {
   randomToken,
 } from '../../shared/utils/index.js';
 import { addLog } from '../../shared/audit/index.js';
+import { errMsg } from '../../shared/logger/index.js';
 import { resolveSessionFromToken } from '../../core/auth/index.js';
+import { isSetupComplete } from '../setup/setup-service.js';
 import {
   checkLoginAttempts,
   loginLockoutRemainingMs,
@@ -25,9 +28,12 @@ import {
   deleteOtherSessions,
 } from './auth-repository.js';
 import { getUserByUsernameOrEmail, getUserById, updateUser, updateUserPassword } from '../users/user-repository.js';
+import { isSubscriptionEnabled } from '../subscription/subscription-service.js';
 import type { AuthResponseData, SessionInfo } from './auth-types.js';
 
 type RequestHeaders = Record<string, string | string[] | undefined>;
+
+type UserRow = typeof userTable.$inferSelect;
 
 const DUMMY_HASH =
   'd5916129a72d734ae1ac523c76a1f17b:63cc85b8d86f86ef6cf285d8c5cb4bff4a0d686f7e88b4defd1deb827c2498eef37a02e6dd9404577b60685b643d40f7216f84bd4c62c80b7c747c88c00bbfb4';
@@ -73,6 +79,10 @@ function createSession(userId: string, ip: string, headers: RequestHeaders): { t
   return { token, tokenHash };
 }
 
+function isAccountExpired(user: UserRow): boolean {
+  return !!user.validUntil && new Date(user.validUntil).getTime() <= Date.now();
+}
+
 export async function loginUser(
   username: string | undefined,
   password: string | undefined,
@@ -108,6 +118,10 @@ export async function loginUser(
     }
     updateUser(dbUser.id, { banned: false, banReason: null, banExpires: null });
   }
+  if (isAccountExpired(dbUser)) {
+    addLog('AUTH', 'SECURITY', `Login blocked for expired account: ${dbUser.username}`, JSON.stringify({ ip }));
+    throw new HttpError(403, 'Account expired');
+  }
   const passwordHash = getPasswordHash(dbUser.id);
 
   let validPassword: boolean;
@@ -133,6 +147,162 @@ export async function loginUser(
     email: dbUser.email,
     role: dbUser.role as UserRole,
     permissions,
+    subscriptionEnabled: isSubscriptionEnabled(),
+  };
+}
+
+export async function verifyCredentials(
+  identifier: string | undefined,
+  password: string | undefined,
+  scope: string,
+): Promise<UserRow> {
+  const config = getConfig();
+  if (!identifier || !password) {
+    throw new HttpError(400, 'Username/email and password are required');
+  }
+  const dbUser = getUserByUsernameOrEmail(identifier);
+  const normalizedUsername = (dbUser?.username || identifier).toLowerCase();
+  const lockoutIdentifier = `${scope}|${normalizedUsername}`;
+  if (checkLoginAttempts(scope, config.security.loginAttempts, config.security.loginLockout, lockoutIdentifier)) {
+    const remainingMs = loginLockoutRemainingMs(scope, config.security.loginLockout, lockoutIdentifier);
+    const retryAfter = Math.max(1, Math.ceil(remainingMs / 60000));
+    addLog('AUTH', 'SECURITY', `Login locked out for identifier: ${normalizedUsername}`, JSON.stringify({ ip: scope }));
+    throw new HttpError(
+      429,
+      `Too many login attempts. Try again in ${retryAfter} minute${retryAfter === 1 ? '' : 's'}.`,
+    );
+  }
+  if (!dbUser) {
+    await runDummyVerify(password);
+    recordLoginAttempt(scope, lockoutIdentifier);
+    addLog('AUTH', 'LOGIN', `Failed login attempt for: ${identifier}`, JSON.stringify({ ip: scope }));
+    throw new HttpError(401, 'Invalid credentials');
+  }
+  if (dbUser.banned) {
+    const isBanExpired = dbUser.banExpires && new Date(dbUser.banExpires) < new Date();
+    if (!isBanExpired) {
+      throw new HttpError(403, 'Account banned');
+    }
+    updateUser(dbUser.id, { banned: false, banReason: null, banExpires: null });
+  }
+  if (isAccountExpired(dbUser)) {
+    addLog('AUTH', 'SECURITY', `Login blocked for expired account: ${dbUser.username}`, JSON.stringify({ ip: scope }));
+    throw new HttpError(403, 'Account expired');
+  }
+  const passwordHash = getPasswordHash(dbUser.id);
+
+  let validPassword: boolean;
+  if (passwordHash) {
+    validPassword = await verifyPasswordScrypt(password, passwordHash);
+  } else {
+    await runDummyVerify(password);
+    validPassword = false;
+  }
+  if (!validPassword) {
+    recordLoginAttempt(scope, lockoutIdentifier);
+    addLog('AUTH', 'LOGIN', `Failed login attempt for: ${dbUser.username}`, JSON.stringify({ ip: scope }));
+    throw new HttpError(401, 'Invalid credentials');
+  }
+  return dbUser;
+}
+
+export function isRegistrationEnabled(): boolean {
+  return isSetupComplete() && getConfig().security.allowRegistration;
+}
+
+export async function registerUser(
+  username: string | undefined,
+  email: string | undefined,
+  password: string | undefined,
+  ip: string,
+  headers: RequestHeaders,
+): Promise<AuthResponseData> {
+  if (!isSetupComplete()) {
+    throw new HttpError(403, 'Setup required before registration');
+  }
+  if (!getConfig().security.allowRegistration) {
+    addLog('AUTH', 'SECURITY', `Registration attempt while registration is disabled`, JSON.stringify({ ip }));
+    throw new HttpError(403, 'Registration is disabled');
+  }
+  if (!username || !email || !password) {
+    throw new HttpError(400, 'Username, email, and password are required');
+  }
+  const usernameValidation = validateUsername(username);
+  if (!usernameValidation.valid) {
+    throw new HttpError(400, usernameValidation.message ?? 'Invalid username');
+  }
+  const emailValidation = validateEmail(email);
+  if (!emailValidation.valid) {
+    throw new HttpError(400, emailValidation.message ?? 'Invalid email');
+  }
+  const passwordValidation = validatePasswordStrength(password);
+  if (!passwordValidation.valid) {
+    throw new HttpError(400, passwordValidation.message ?? 'Invalid password');
+  }
+  const normalizedUsername = username.toLowerCase();
+  const normalizedEmail = email.trim().toLowerCase();
+  const d = getDb();
+  const existingUsername = d
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(eq(sql`LOWER(${userTable.username})`, normalizedUsername))
+    .get();
+  if (existingUsername) {
+    throw new HttpError(409, 'Username already exists');
+  }
+  const existingEmail = d
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(eq(sql`LOWER(${userTable.email})`, normalizedEmail))
+    .get();
+  if (existingEmail) {
+    throw new HttpError(409, 'Email already exists');
+  }
+  const userId = crypto.randomUUID();
+  const passwordHash = await hashPasswordScrypt(password);
+  const deviceSecret = crypto.randomBytes(24).toString('base64url');
+  const now = new Date();
+  try {
+    withTransaction(() => {
+      d.insert(userTable)
+        .values({
+          id: userId,
+          email: normalizedEmail,
+          emailVerified: false,
+          name: normalizedUsername,
+          username: normalizedUsername,
+          role: 'user',
+          permissions: JSON.stringify(getDefaultPermissions()),
+          isDefault: 0,
+          deviceSecret,
+          lastLogin: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      d.insert(accountTable)
+        .values({
+          id: crypto.randomUUID(),
+          providerId: 'credential',
+          accountId: userId,
+          userId,
+          password: passwordHash,
+        })
+        .run();
+    });
+  } catch (err: unknown) {
+    throw new HttpError(500, `Failed to create account: ${errMsg(err)}`);
+  }
+  addLog('AUTH', 'REGISTER', `User ${normalizedUsername} registered`, JSON.stringify({ ip }));
+  const { token } = createSession(userId, ip, headers);
+  return {
+    id: userId,
+    token,
+    username: normalizedUsername,
+    email: normalizedEmail,
+    role: 'user',
+    permissions: getDefaultPermissions(),
+    subscriptionEnabled: isSubscriptionEnabled(),
   };
 }
 
@@ -165,6 +335,7 @@ export function getCurrentUser(userId: string): AuthResponseData {
     email: dbUser.email,
     role: dbUser.role as UserRole,
     permissions,
+    subscriptionEnabled: isSubscriptionEnabled(),
   };
 }
 

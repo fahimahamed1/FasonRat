@@ -1,19 +1,22 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { useThemeStore } from '@/store/theme';
+import { authApi } from '@/models/auth/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Eye, EyeOff, Shield, Sun, Moon, Monitor, Zap, Lock, Activity } from 'lucide-react';
+import { Eye, EyeOff, Shield, Sun, Moon, Monitor } from 'lucide-react';
 
-const LOCKOUT_DISPLAY_MS = 60000;
-
-const HIGHLIGHTS = [
-  { icon: Zap, label: 'Real-time', desc: 'Live device telemetry' },
-  { icon: Lock, label: 'Secure', desc: 'End-to-end encrypted' },
-  { icon: Activity, label: 'Scalable', desc: 'Fleet-ready' },
-];
+const LOCKOUT_FALLBACK_SECONDS = 60;
+function parseLockoutSeconds(message: string | null): number {
+  if (!message) return LOCKOUT_FALLBACK_SECONDS;
+  const minutes = /(\d+)\s*minute/i.exec(message);
+  if (minutes) return Math.max(1, parseInt(minutes[1], 10)) * 60;
+  const seconds = /(\d+)\s*second/i.exec(message);
+  if (seconds) return Math.max(1, parseInt(seconds[1], 10));
+  return LOCKOUT_FALLBACK_SECONDS;
+}
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -25,10 +28,23 @@ export default function LoginPage() {
   const { login, isLoading, error, clearError } = useAuthStore();
   const { resolvedTheme, setTheme, theme } = useThemeStore();
   const navigate = useNavigate();
+  const [allowRegistration, setAllowRegistration] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    authApi
+      .registerStatus()
+      .then((res) => {
+        if (!cancelled) setAllowRegistration(res.data?.data?.enabled === true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (isLockedOut) {
-      setLockoutRemaining(LOCKOUT_DISPLAY_MS / 1000);
       lockoutTimerRef.current = setInterval(() => {
         setLockoutRemaining((s) => (s <= 1 ? 0 : s - 1));
       }, 1000);
@@ -58,6 +74,7 @@ export default function LoginPage() {
     } else {
       const currentError = useAuthStore.getState().error;
       if (currentError?.includes('Too many') || currentError?.includes('locked') || currentError?.includes('429')) {
+        setLockoutRemaining(parseLockoutSeconds(currentError));
         setIsLockedOut(true);
       }
     }
@@ -103,51 +120,7 @@ export default function LoginPage() {
         {theme === 'system' ? <Monitor className="h-4 w-4" /> : <ThemeIcon className="h-4 w-4" />}
       </button>
 
-      <div className="relative grid w-full max-w-4xl overflow-hidden rounded-2xl border border-hairline bg-card/80 backdrop-blur-xl shadow-elevation-4 animate-scale-in md:grid-cols-2">
-        {}
-        <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-primary/10 via-card to-live/5 p-8 md:flex">
-          <div className="pointer-events-none absolute inset-0 bg-grid bg-grid-fade opacity-30" aria-hidden="true" />
-
-          <div className="relative">
-            <div className="flex items-center gap-2.5">
-              <div className="relative h-9 w-9">
-                <div className="absolute inset-0 rounded-lg bg-primary/30 blur-md" />
-                <img src="/favicon.svg" alt="Fason" className="relative h-9 w-9" />
-              </div>
-              <span className="text-lg font-semibold tracking-tight">Fason</span>
-            </div>
-          </div>
-
-          <div className="relative space-y-4">
-            <h1 className="text-2xl font-bold leading-tight tracking-tight">
-              Command center for
-              <br />
-              connected devices
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Every device in one place, ready to control.
-            </p>
-            <div className="space-y-2 pt-2">
-              {HIGHLIGHTS.map((h) => (
-                <div key={h.label} className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-card/60 backdrop-blur-sm">
-                    <h.icon className="h-4 w-4 text-primary" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium leading-tight">{h.label}</p>
-                    <p className="text-[11px] leading-tight text-muted-foreground">{h.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="relative text-[11px] text-muted-foreground">
-            By signing in you agree to the system usage policy.
-          </div>
-        </div>
-
-        {}
+      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-hairline bg-card/80 backdrop-blur-xl shadow-elevation-4 animate-scale-in">
         <div className="flex flex-col justify-center p-6 sm:p-8">
           <div className="mb-6 flex flex-col items-center gap-2 text-center md:hidden">
             <div className="relative h-12 w-12">
@@ -158,7 +131,7 @@ export default function LoginPage() {
 
           <div className="mb-6 space-y-1">
             <h2 className="text-xl font-semibold tracking-tight">Welcome back</h2>
-            <p className="text-sm text-muted-foreground">Sign in to access your control panel</p>
+            <p className="text-sm text-muted-foreground">Sign in to access your dashboard.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -247,6 +220,18 @@ export default function LoginPage() {
               {isLockedOut ? 'Locked. Try again later' : 'Sign In'}
             </Button>
           </form>
+
+          {allowRegistration && (
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              Don't have an account?{' '}
+              <Link
+                to="/register"
+                className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              >
+                Create one
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -12,6 +12,7 @@ export interface AuthResponseData {
   email: string;
   role: UserRole;
   permissions: Permission[];
+  subscriptionEnabled: boolean;
 }
 
 export interface SessionInfo {

@@ -36,8 +36,14 @@ import {
   Copy,
   AlertTriangle,
   Wrench,
+  UserPlus,
+  Send,
 } from 'lucide-react';
 import { copyToClipboard, cn, getErrorMessage } from '@/shared/utils';
+import { TelegramSection } from '@/models/settings/components/TelegramSection';
+import { SubscriptionSection } from '@/models/settings/components/SubscriptionSection';
+import { DefaultPermissionsSection } from '@/models/settings/components/DefaultPermissionsSection';
+import { CreditCard } from 'lucide-react';
 interface SessionInfo {
   id: string;
   userId: string;
@@ -49,12 +55,13 @@ interface SessionInfo {
   isCurrent: boolean;
 }
 
-type Section = 'profile' | 'security' | 'sessions' | 'device' | 'server';
+type Section = 'profile' | 'security' | 'sessions' | 'device' | 'server' | 'registration' | 'telegram' | 'subscription';
 
 export default function SettingsPage() {
   const { user, checkAuth, hasPermission } = useAuthStore();
   const canViewSettings = hasPermission('settings:view');
   const canEditSettings = hasPermission('settings:edit');
+  const canManagePayments = hasPermission('payments:manage');
 
   const [profileUsername, setProfileUsername] = useState(user?.username || '');
   const [profileEmail, setProfileEmail] = useState(user?.email || '');
@@ -88,6 +95,10 @@ export default function SettingsPage() {
   const [showServerUrl, setShowServerUrl] = useState(true);
   const [builderSettingsLoading, setBuilderSettingsLoading] = useState(false);
   const [builderSettingsError, setBuilderSettingsError] = useState<string | null>(null);
+
+  const [allowRegistration, setAllowRegistration] = useState<boolean | null>(null);
+  const [registrationLoading, setRegistrationLoading] = useState(false);
+  const [registrationError, setRegistrationError] = useState<string | null>(null);
 
   const trimmedSecretInput = secretInput.trim();
   const secretDirty = trimmedSecretInput.length >= 8 && trimmedSecretInput !== (deviceSecret || '');
@@ -154,6 +165,10 @@ export default function SettingsPage() {
         if (cancelled) return;
         if (res.data.success) {
           setShowServerUrl(res.data.data?.build?.showServerUrl !== false);
+          const security = res.data.data?.security;
+          if (security && typeof security.allowRegistration === 'boolean') {
+            setAllowRegistration(security.allowRegistration);
+          }
         }
       })
       .catch(() => {});
@@ -177,6 +192,23 @@ export default function SettingsPage() {
       setBuilderSettingsError(getErrorMessage(err, 'Failed to update setting'));
     }
     setBuilderSettingsLoading(false);
+  };
+
+  const handleToggleAllowRegistration = async (value: boolean) => {
+    setAllowRegistration(value);
+    setRegistrationLoading(true);
+    setRegistrationError(null);
+    try {
+      const res = await configApi.set('security.allowRegistration', String(value));
+      if (!res.data.success) {
+        setAllowRegistration(!value);
+        setRegistrationError(res.data.error || 'Failed to update setting');
+      }
+    } catch (err: unknown) {
+      setAllowRegistration(!value);
+      setRegistrationError(getErrorMessage(err, 'Failed to update setting'));
+    }
+    setRegistrationLoading(false);
   };
 
   const handleCopySecret = async () => {
@@ -387,9 +419,14 @@ export default function SettingsPage() {
     { key: 'sessions', label: 'Sessions', icon: Monitor, description: 'Active devices' },
     { key: 'device', label: 'Device Secret', icon: KeyRound, description: 'APK authentication' },
     { key: 'server', label: 'Builder', icon: Wrench, description: 'APK builder config', adminOnly: true },
+    { key: 'registration', label: 'Registration', icon: UserPlus, description: 'Sign-up and default permissions', adminOnly: true },
+    { key: 'telegram', label: 'Telegram', icon: Send, description: 'Bot configuration', adminOnly: true },
+    { key: 'subscription', label: 'Subscription', icon: CreditCard, description: 'Plans, trial and crypto payments' },
   ];
 
-  const visibleNav = navItems.filter((n) => !n.adminOnly || canViewSettings);
+  const visibleNav = navItems
+    .filter((n) => !n.adminOnly || canViewSettings)
+    .filter((n) => n.key !== 'subscription' || canManagePayments);
 
   return (
     <div className="space-y-6 animate-in">
@@ -601,8 +638,7 @@ export default function SettingsPage() {
                       <Monitor className="h-4 w-4 text-primary" /> Active Sessions
                     </CardTitle>
                     <CardDescription>
-                      Devices currently logged into your account
-                      {user?.role === 'admin' ? ' (admin sees all users)' : ''}.
+                      Devices signed in to your account
                     </CardDescription>
                   </div>
                   <Button
@@ -809,7 +845,7 @@ export default function SettingsPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {deviceSecret
-                      ? 'Edit and save, or hit Regenerate. Min 8 chars.'
+                      ? 'Edit and save, or generate a new one.'
                       : 'Type a secret (min 8 chars) and save, or hit Generate.'}
                   </p>
                 </div>
@@ -880,10 +916,7 @@ export default function SettingsPage() {
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between gap-3 rounded-md border border-hairline p-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium">Show Server URL field</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      When off, the URL is auto-detected and can't be edited on the Builder page.
-                    </p>
+                    <p className="text-sm font-medium">Show Server URL</p>
                   </div>
                   <Switch
                     checked={showServerUrl}
@@ -910,6 +943,44 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           )}
+
+          {section === 'registration' && canViewSettings && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-primary" /> Registration
+                </CardTitle>
+                <CardDescription>Control whether new users can create accounts on their own.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-hairline p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Allow public registration</p>
+                  </div>
+                  <Switch
+                    checked={allowRegistration === true}
+                    onCheckedChange={handleToggleAllowRegistration}
+                    disabled={!canEditSettings || registrationLoading || allowRegistration === null}
+                  />
+                </div>
+                {registrationError && (
+                  <div
+                    className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive animate-in-fast"
+                    role="alert"
+                    aria-live="assertive"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> {registrationError}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {section === 'registration' && canViewSettings && <DefaultPermissionsSection canEdit={canEditSettings} />}
+
+          {section === 'telegram' && canViewSettings && <TelegramSection canEdit={canEditSettings} />}
+
+          {section === 'subscription' && canManagePayments && <SubscriptionSection />}
         </div>
       </div>
 

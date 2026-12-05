@@ -15,9 +15,10 @@ interface MobileNavProps {
 
 export default function MobileNav({ open, onClose }: MobileNavProps) {
   const { user, logout, hasPermission } = useAuthStore();
+  const subscriptionEnabled = user?.subscriptionEnabled === true;
   const navigate = useNavigate();
   const role = (user?.role || 'user') as UserRole;
-  const navItems = getNavItems(hasPermission);
+  const navItems = getNavItems(hasPermission, subscriptionEnabled, user?.role);
 
   useScrollLock(open);
 
@@ -26,7 +27,7 @@ export default function MobileNav({ open, onClose }: MobileNavProps) {
   const handleLogout = async () => {
     await logout();
     onClose();
-    navigate('/login');
+    navigate('/home');
   };
 
   const handleNavClick = () => {

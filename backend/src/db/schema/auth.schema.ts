@@ -23,6 +23,7 @@ export const user = sqliteTable('user', {
   isDefault: integer('is_default').default(0),
   lastLogin: integer('last_login', { mode: 'timestamp' }),
   deviceSecret: text('device_secret'),
+  validUntil: integer('valid_until', { mode: 'timestamp' }),
 });
 
 export const session = sqliteTable('session', {

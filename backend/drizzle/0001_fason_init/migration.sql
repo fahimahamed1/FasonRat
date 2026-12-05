@@ -215,6 +215,42 @@ CREATE TABLE `notifications` (
 	CONSTRAINT `fk_notifications_client_id_clients_id_fk` FOREIGN KEY (`client_id`) REFERENCES `clients`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
+CREATE TABLE `payment_methods` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`name` text NOT NULL,
+	`currency` text NOT NULL,
+	`network` text NOT NULL,
+	`wallet_address` text NOT NULL,
+	`enabled` integer DEFAULT true NOT NULL,
+	`sort_order` integer DEFAULT 0 NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `payment_requests` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`user_id` text NOT NULL,
+	`method_id` integer,
+	`method_name` text DEFAULT '' NOT NULL,
+	`currency` text NOT NULL,
+	`network` text NOT NULL,
+	`amount` text NOT NULL,
+	`txid` text NOT NULL,
+	`screenshot_path` text,
+	`screenshot_name` text,
+	`screenshot_mime` text,
+	`period_days` integer DEFAULT 30 NOT NULL,
+	`status` text DEFAULT 'pending' NOT NULL,
+	`admin_note` text,
+	`reject_reason` text,
+	`reviewed_by` text,
+	`reviewed_by_name` text,
+	`reviewed_at` integer,
+	`created_at` integer NOT NULL,
+	CONSTRAINT `fk_payment_requests_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_payment_requests_method_id_payment_methods_id_fk` FOREIGN KEY (`method_id`) REFERENCES `payment_methods`(`id`) ON DELETE SET NULL
+);
+--> statement-breakpoint
 CREATE TABLE `permission_events` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
 	`client_id` text NOT NULL,
@@ -241,6 +277,42 @@ CREATE TABLE `settings` (
 	`key` text PRIMARY KEY,
 	`value` text NOT NULL,
 	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `subscription_settings` (
+	`id` integer PRIMARY KEY,
+	`enabled` integer DEFAULT false NOT NULL,
+	`monthly_price_cents` integer DEFAULT 200 NOT NULL,
+	`period_days` integer DEFAULT 30 NOT NULL,
+	`trial_enabled` integer DEFAULT true NOT NULL,
+	`trial_days` integer DEFAULT 1 NOT NULL,
+	`payment_instructions` text DEFAULT '' NOT NULL,
+	`updated_by` text,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `subscriptions` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`user_id` text NOT NULL UNIQUE,
+	`trial_started_at` integer,
+	`trial_expires_at` integer,
+	`period_start` integer,
+	`period_end` integer,
+	`exempt` integer DEFAULT false NOT NULL,
+	`updated_at` integer NOT NULL,
+	CONSTRAINT `fk_subscriptions_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE
+);
+--> statement-breakpoint
+CREATE TABLE `telegram_links` (
+	`id` text PRIMARY KEY,
+	`user_id` text NOT NULL,
+	`chat_id` text NOT NULL,
+	`telegram_username` text,
+	`push_enabled` integer DEFAULT false,
+	`linked_at` integer NOT NULL,
+	`last_active_at` integer NOT NULL,
+	`session_expires_at` integer NOT NULL,
+	CONSTRAINT `fk_telegram_links_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
 CREATE TABLE `unlock_events` (
@@ -270,7 +342,18 @@ CREATE TABLE `user` (
 	`permissions` text DEFAULT '[]' NOT NULL,
 	`is_default` integer DEFAULT 0,
 	`last_login` integer,
-	`device_secret` text
+	`device_secret` text,
+	`valid_until` integer
+);
+--> statement-breakpoint
+CREATE TABLE `user_notifications` (
+	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`user_id` text NOT NULL,
+	`title` text NOT NULL,
+	`message` text NOT NULL,
+	`read` integer DEFAULT false NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT `fk_user_notifications_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
 CREATE TABLE `verification` (
@@ -306,5 +389,13 @@ CREATE INDEX `idx_messages_recent` ON `messages` (`client_id`,`date`);--> statem
 CREATE INDEX `idx_messages_thread` ON `messages` (`client_id`,`thread_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `idx_notifications_dedup` ON `notifications` (`client_id`,`package_name`,`notif_key`,`tag`);--> statement-breakpoint
 CREATE INDEX `idx_notifications_recent` ON `notifications` (`client_id`,`id`);--> statement-breakpoint
+CREATE INDEX `idx_payment_methods_sort` ON `payment_methods` (`sort_order`);--> statement-breakpoint
+CREATE UNIQUE INDEX `idx_payment_requests_txid` ON `payment_requests` (`txid`);--> statement-breakpoint
+CREATE INDEX `idx_payment_requests_status` ON `payment_requests` (`status`);--> statement-breakpoint
+CREATE INDEX `idx_payment_requests_user` ON `payment_requests` (`user_id`);--> statement-breakpoint
+CREATE INDEX `idx_payment_requests_created_at` ON `payment_requests` (`created_at`);--> statement-breakpoint
 CREATE INDEX `idx_permission_events_recent` ON `permission_events` (`client_id`,`id`);--> statement-breakpoint
-CREATE INDEX `idx_unlock_recent` ON `unlock_events` (`client_id`,`id`);
+CREATE INDEX `idx_telegram_links_user` ON `telegram_links` (`user_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `telegram_links_chat_id_unique` ON `telegram_links` (`chat_id`);--> statement-breakpoint
+CREATE INDEX `idx_unlock_recent` ON `unlock_events` (`client_id`,`id`);--> statement-breakpoint
+CREATE INDEX `idx_user_notifications_user` ON `user_notifications` (`user_id`,`read`);

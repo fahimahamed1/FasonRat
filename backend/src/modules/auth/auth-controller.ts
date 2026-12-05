@@ -1,7 +1,10 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { getRequestUser } from '../../core/auth/index.js';
+import { getSubscriptionSettings } from '../subscription/subscription-service.js';
 import {
   loginUser,
+  registerUser,
+  isRegistrationEnabled,
   logoutUser,
   getCurrentUser,
   getUserSessionsList,
@@ -20,6 +23,38 @@ export async function login(request: FastifyRequest, _reply: FastifyReply) {
     request.headers as Record<string, string | string[] | undefined>,
   );
   return { success: true, data };
+}
+
+export async function register(request: FastifyRequest, _reply: FastifyReply) {
+  const { username, email, password } = (request.body || {}) as {
+    username?: string;
+    email?: string;
+    password?: string;
+  };
+  const ip = request.ip;
+  const data = await registerUser(
+    username,
+    email,
+    password,
+    ip,
+    request.headers as Record<string, string | string[] | undefined>,
+  );
+  return { success: true, data };
+}
+
+export async function registerStatus(_request: FastifyRequest, _reply: FastifyReply) {
+  let subscription: { enabled: boolean; trialEnabled: boolean; trialDays: number } | null = null;
+  try {
+    const settings = getSubscriptionSettings();
+    subscription = {
+      enabled: settings.enabled,
+      trialEnabled: settings.trialEnabled,
+      trialDays: settings.trialDays,
+    };
+  } catch {
+    subscription = null;
+  }
+  return { success: true, data: { enabled: isRegistrationEnabled(), subscription } };
 }
 
 export async function logout(request: FastifyRequest, _reply: FastifyReply) {

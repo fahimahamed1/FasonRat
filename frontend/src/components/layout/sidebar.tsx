@@ -29,13 +29,14 @@ const RoleBadge = ({ role }: { role: UserRole }) => {
 
 export default function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const { user, logout, hasPermission } = useAuthStore();
+  const subscriptionEnabled = user?.subscriptionEnabled === true;
   const navigate = useNavigate();
   const role = user?.role || 'user';
-  const navItems = getNavItems(hasPermission);
+  const navItems = getNavItems(hasPermission, subscriptionEnabled, user?.role);
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate('/home');
   };
 
   const initial = user?.username?.[0]?.toUpperCase() || 'U';

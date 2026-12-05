@@ -20,7 +20,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { cn, copyToClipboard, timeAgo } from '@/shared/utils';
+import { cn, copyToClipboard } from '@/shared/utils';
 import {
   Keyboard,
   Play,

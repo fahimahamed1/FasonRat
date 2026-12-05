@@ -20,11 +20,9 @@ import {
   RefreshCw,
   Trash2,
   AlertTriangle,
-  Smartphone,
   Eye,
   EyeOff,
   ShieldCheck,
-  Battery,
   Key,
   Bell,
   Eraser,
@@ -409,8 +407,8 @@ export default function RansomePage() {
   return (
     <div className="space-y-5">
       <DevicePageHeader
-        title="Ransome Lockdown"
-        subtitle="Lock the screen, camera, capture and kiosk mode"
+        title="Ransome"
+        subtitle="Lock the device screen"
         refresh={refresh}
         loading={loading}
         badge={{ label: lockStateLabel, variant: lockStateVariant, dot: true }}

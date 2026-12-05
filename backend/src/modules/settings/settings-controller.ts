@@ -16,7 +16,7 @@ export async function getConfigHandler(request: FastifyRequest, _reply: FastifyR
 
 export async function setConfigHandler(request: FastifyRequest, _reply: FastifyReply) {
   const { key, value } = (request.body || {}) as { key?: string; value?: string };
-  const result = updateConfigSetting(key ?? '', value ?? '');
+  const result = await updateConfigSetting(key ?? '', value ?? '');
   return { success: true, key: result.key, value: result.value };
 }
 

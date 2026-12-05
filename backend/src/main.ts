@@ -2,6 +2,7 @@ import { parseEnv, getConfig, loadPersistedSettings, ensureDataDir, APP_VERSION 
 import { initDb, closeDb } from './db/client.js';
 import { socketService } from './core/socket/socket-service.js';
 import { taskManager, setSocketService } from './core/tasks/task-manager.js';
+import { startBot, stopBot } from './modules/telegram/index.js';
 import { log, errMsg } from './shared/logger/index.js';
 import { flushLogBuffer } from './shared/audit/index.js';
 import { isSetupComplete, bootstrapAdminFromEnv } from './modules/setup/setup-service.js';
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
   setSocketService(socketService);
   socketService.initialize(app.server, app);
   taskManager.startAll();
+  void startBot();
 
   const { port } = config;
   await app.listen({ port, host: '0.0.0.0' });
@@ -53,6 +55,7 @@ async function main(): Promise<void> {
     log.info('Shutting down');
     try {
       taskManager.stopAll();
+      stopBot();
       socketService.shutdown();
       flushLogBuffer();
       await app.close();

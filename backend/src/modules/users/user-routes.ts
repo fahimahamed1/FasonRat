@@ -4,6 +4,8 @@ import { validateBody, routeSchema } from '../../app/plugins/zod-validation.js';
 import { requirePermission } from '../../core/auth/index.js';
 import {
   getPermissionsSchema,
+  getDefaultPermissions,
+  setDefaultPermissions,
   listUsers,
   createUser,
   updateUser,
@@ -18,6 +20,7 @@ import {
   createUserSchema,
   updateUserSchema,
   updatePermissionsSchema,
+  defaultPermissionsSchema,
   resetPasswordSchema,
   setDeviceSecretSchema,
 } from './user-dto.js';
@@ -32,6 +35,28 @@ export async function userRoutes(app: FastifyInstance) {
       preHandler: manageUsers,
     },
     wrap(getPermissionsSchema),
+  );
+
+  app.get(
+    '/api/users/default-permissions',
+    {
+      schema: routeSchema({ tags: ['users'], summary: 'Get the default permissions for new users' }),
+      preHandler: [app.auth, requirePermission('settings:view')],
+    },
+    wrap(getDefaultPermissions),
+  );
+
+  app.put(
+    '/api/users/default-permissions',
+    {
+      schema: routeSchema({
+        body: defaultPermissionsSchema,
+        tags: ['users'],
+        summary: 'Set the default permissions for new users',
+      }),
+      preHandler: [app.auth, requirePermission('settings:edit'), validateBody(defaultPermissionsSchema)],
+    },
+    wrap(setDefaultPermissions),
   );
 
   app.get(

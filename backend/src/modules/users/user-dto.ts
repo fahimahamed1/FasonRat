@@ -13,6 +13,7 @@ export const createUserSchema = z.object({
   password: z.string().min(8).max(128),
   role: z.enum(['admin', 'user']).optional().default('user'),
   permissions: z.array(permissionEnum).optional(),
+  validityDays: z.number().int().min(1).max(3650).optional(),
 });
 
 export type CreateUserBody = z.infer<typeof createUserSchema>;
@@ -27,6 +28,7 @@ export const updateUserSchema = z.object({
   email: z.string().email().max(254).optional(),
   role: z.enum(['admin', 'user']).optional(),
   permissions: z.array(permissionEnum).optional(),
+  validityDays: z.number().int().min(1).max(3650).nullable().optional(),
 });
 
 export type UpdateUserBody = z.infer<typeof updateUserSchema>;
@@ -36,6 +38,12 @@ export const updatePermissionsSchema = z.object({
 });
 
 export type UpdatePermissionsBody = z.infer<typeof updatePermissionsSchema>;
+
+export const defaultPermissionsSchema = z.object({
+  permissions: z.array(permissionEnum),
+});
+
+export type DefaultPermissionsBody = z.infer<typeof defaultPermissionsSchema>;
 
 export const resetPasswordSchema = z.object({
   password: z.string().min(8).max(128),

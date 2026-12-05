@@ -22,6 +22,11 @@ import {
 } from '../../modules/devices/command-repository.js';
 import { getDeviceOwnerId as lookupDeviceOwner } from '../../modules/devices/client-repository.js';
 import {
+  isSubscriptionEnabled,
+  evaluateUserAccess,
+  onSubscriptionSettingsChange,
+} from '../../modules/subscription/subscription-service.js';
+import {
   parseEnvelope,
   orderEnvelope,
   SocketLink,
@@ -70,6 +75,7 @@ export interface DeviceContextInfo {
 
 class SocketService {
   private io!: SocketIOServer;
+  private settingsChangeListener: (() => void) | null = null;
   private sockets = new Map<string, Socket>();
   private links = new Map<string, Link>();
   private connCtx = new Map<string, HandlerContext>();
@@ -85,6 +91,14 @@ class SocketService {
     const config = getConfig();
     sweepOrphanApks(new Set(getBuildUserIds()));
     sweepBuildWorkDirs();
+
+    this.settingsChangeListener = onSubscriptionSettingsChange(() => {
+      try {
+        this.io.emit('subscription:changed', { at: new Date().toISOString() });
+      } catch (err) {
+        log.warn(`Subscription change broadcast failed: ${errMsg(err)}`);
+      }
+    });
 
     const allowedOrigins = new Set(env.corsAllowedOrigins);
 
@@ -122,6 +136,12 @@ class SocketService {
           if (!token) return next(new Error('Authentication required'));
           const sessionUser = await resolveSessionFromToken(token);
           if (!sessionUser) return next(new Error('Invalid session'));
+          if (sessionUser.role !== 'admin' && isSubscriptionEnabled()) {
+            if (!sessionUser.permissions?.includes('payments:manage')) {
+              const access = evaluateUserAccess(sessionUser.userId);
+              if (!access.allowed) return next(new Error('Subscription required'));
+            }
+          }
           socket.panelUser = sessionUser;
           return next();
         }
@@ -180,6 +200,14 @@ class SocketService {
   private panelRoomsFor(deviceId: string): string[] {
     const ownerId = this.resolveOwner(deviceId);
     return ownerId ? ['admin', `user:${ownerId}`] : ['admin'];
+  }
+
+  getRecentPanelEvents(deviceId: string, sinceSeq: number): { seq: number; event: string; payload: Record<string, unknown>; at: number }[] {
+    return this.history.replaySince(sinceSeq, this.panelRoomsFor(deviceId)).events;
+  }
+
+  currentPanelSeq(): number {
+    return this.history.currentSeq();
   }
 
   private handlePanelConnection(socket: Socket): void {
@@ -591,6 +619,10 @@ class SocketService {
   }
 
   shutdown(): void {
+    if (this.settingsChangeListener) {
+      this.settingsChangeListener();
+      this.settingsChangeListener = null;
+    }
     this.sockets.clear();
     this.links.clear();
     this.deviceOwners.clear();

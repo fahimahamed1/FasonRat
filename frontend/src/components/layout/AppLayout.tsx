@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './sidebar';
 import Header from './header';
 import MobileNav from './mobile-nav';
 import { DeviceMobileNav } from '@/components/device/DeviceMobileNav';
 import { useDevicesStore } from '@/models/devices/store';
+import { useAuthStore } from '@/store/auth';
 import { initAdminSocket, disconnectAdminSocket } from '@/lib/socket-client';
 import { Toaster } from '@/components/ui/toast';
+import { toast } from '@/components/ui/toast-store';
 import { CommandPalette } from '@/components/CommandPalette';
 import { usePrefetchRoutes } from '@/hooks/usePrefetchRoutes';
 import { routePageName } from '@/app/route-titles';
@@ -16,6 +18,7 @@ function isDeviceRoute(pathname: string): boolean {
 }
 
 export default function AppLayout() {
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
@@ -66,6 +69,24 @@ export default function AppLayout() {
     () => import('@/models/logs/pages/Logs'),
     () => import('@/models/users/pages/Users'),
   ]);
+
+  useEffect(() => {
+    const onSubscriptionRequired = () => {
+      toast.info('Subscription required', 'Your trial or subscription has ended. Subscribe from the Plan page.');
+      navigate('/plan', { replace: true });
+    };
+    window.addEventListener('subscription:required', onSubscriptionRequired);
+    return () => window.removeEventListener('subscription:required', onSubscriptionRequired);
+  }, [navigate]);
+
+  const checkAuth = useAuthStore((s) => s.checkAuth);
+  useEffect(() => {
+    const onSettingsChanged = () => {
+      checkAuth();
+    };
+    window.addEventListener('subscription:settings-changed', onSettingsChanged);
+    return () => window.removeEventListener('subscription:settings-changed', onSettingsChanged);
+  }, [checkAuth]);
 
   const announcement = routePageName(location.pathname);
 

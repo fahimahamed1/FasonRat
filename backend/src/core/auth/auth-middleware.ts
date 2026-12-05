@@ -26,12 +26,14 @@ export async function resolveSessionFromToken(token: string): Promise<SessionUse
         role: user.role,
         permissions: user.permissions,
         banned: user.banned,
+        validUntil: user.validUntil,
       })
       .from(session)
       .innerJoin(user, eq(user.id, session.userId))
       .where(and(eq(session.token, tokenHash), gt(session.expiresAt, new Date())))
       .get();
     if (!row || row.banned) return null;
+    if (row.validUntil && new Date(row.validUntil).getTime() <= Date.now()) return null;
     return {
       userId: row.userId,
       username: row.username,

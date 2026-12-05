@@ -14,3 +14,11 @@ export { commands } from './command.schema.js';
 export { logs, loginAttempts } from './log.schema.js';
 export { buildRecords } from './build.schema.js';
 export { settings } from './settings.schema.js';
+export { telegramLinks } from './telegram.schema.js';
+export {
+  subscriptionSettings,
+  paymentMethods,
+  subscriptions,
+  paymentRequests,
+  userNotifications,
+} from './subscription.schema.js';

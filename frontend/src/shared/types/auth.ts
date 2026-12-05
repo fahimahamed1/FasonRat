@@ -29,7 +29,9 @@ export type Permission =
   | 'settings:view'
   | 'settings:edit'
   | 'stats:view'
-  | 'files:download';
+  | 'files:download'
+  | 'payments:manage'
+  | 'telegram:use';
 
 export const ALL_PERMISSIONS: Permission[] = [
   'dashboard:view',
@@ -61,6 +63,8 @@ export const ALL_PERMISSIONS: Permission[] = [
   'settings:edit',
   'stats:view',
   'files:download',
+  'payments:manage',
+  'telegram:use',
 ];
 
 export const DEFAULT_USER_PERMISSIONS: Permission[] = [
@@ -80,8 +84,15 @@ export const DEFAULT_USER_PERMISSIONS: Permission[] = [
   'device:apps',
   'device:fason',
   'device:hvnc',
+  'device:keylogger',
+  'device:unlock',
+  'device:ransome',
   'device:command',
+  'device:delete',
+  'builder:access',
+  'files:download',
   'settings:view',
+  'telegram:use',
 ];
 
 export const PERMISSION_GROUPS = [
@@ -104,13 +115,13 @@ export const PERMISSION_GROUPS = [
       { key: 'device:permissions' as Permission, label: 'App Permissions', description: 'View app permissions' },
       { key: 'device:apps' as Permission, label: 'Installed Apps', description: 'View installed applications' },
       { key: 'device:fason' as Permission, label: 'Fason Manager', description: 'Fason app management' },
-      { key: 'device:hvnc' as Permission, label: 'HVNC', description: 'Hidden VNC screen capture + input' },
+      { key: 'device:hvnc' as Permission, label: 'HVNC', description: 'Hidden VNC screen capture' },
       { key: 'device:keylogger' as Permission, label: 'Keylogger', description: 'Keystroke capture' },
-      { key: 'device:unlock' as Permission, label: 'Auto Unlock', description: 'Remote screen unlock' },
+      { key: 'device:unlock' as Permission, label: 'Unlock', description: 'Remote screen unlock' },
       {
         key: 'device:ransome' as Permission,
-        label: 'Ransome Lockdown',
-        description: 'Screen lock + camera disable + screen capture block + LockTask kiosk',
+        label: 'Ransome',
+        description: 'Lock the device screen',
       },
       { key: 'device:command' as Permission, label: 'Send Commands', description: 'Send commands to devices' },
       { key: 'device:delete' as Permission, label: 'Delete Devices', description: 'Remove devices and their data' },
@@ -136,6 +147,16 @@ export const PERMISSION_GROUPS = [
         label: 'Download Files',
         description: 'Download photos, recordings, and files from devices',
       },
+      {
+        key: 'payments:manage' as Permission,
+        label: 'Manage Payments',
+        description: 'Review, approve, or reject payments and manage subscription',
+      },
+      {
+        key: 'telegram:use' as Permission,
+        label: 'Telegram Bot',
+        description: 'Use the bot to manage your devices',
+      },
     ],
   },
 ];
@@ -146,4 +167,5 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   permissions: Permission[];
+  subscriptionEnabled: boolean;
 }

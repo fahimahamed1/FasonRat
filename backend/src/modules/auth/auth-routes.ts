@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { wrap } from '../../app/plugins/error-handler.js';
 import { validateBody, validateParams, routeSchema } from '../../app/plugins/zod-validation.js';
-import { login, logout, me, sessions, revokeSession, changePassword, updateProfile } from './auth-controller.js';
-import { loginSchema, changePasswordSchema, updateProfileSchema, revokeSessionSchema } from './auth-dto.js';
+import { login, logout, me, sessions, revokeSession, changePassword, updateProfile, register, registerStatus } from './auth-controller.js';
+import { loginSchema, registerSchema, changePasswordSchema, updateProfileSchema, revokeSessionSchema } from './auth-dto.js';
 
 export async function authRoutes(app: FastifyInstance) {
   app.post(
@@ -20,6 +20,37 @@ export async function authRoutes(app: FastifyInstance) {
       preHandler: [validateBody(loginSchema)],
     },
     wrap(login),
+  );
+
+  app.get(
+    '/api/auth/register/status',
+    {
+      schema: routeSchema({
+        tags: ['auth'],
+        summary: 'Check whether public user registration is enabled',
+        description: 'Returns { enabled: boolean }. Enabled only after setup is complete and security.allowRegistration is true.',
+      }),
+    },
+    wrap(registerStatus),
+  );
+
+  app.post(
+    '/api/auth/register',
+    {
+      config: {
+        rateLimit: { max: 5, timeWindow: '1 minute' },
+      },
+      schema: routeSchema({
+        body: registerSchema,
+        tags: ['auth'],
+        summary: 'Register a new user account',
+        description:
+          'Creates a new user with the default role and permissions, opens a session, and returns a bearer token. ' +
+          'Requires setup to be complete and security.allowRegistration to be enabled. Rate-limited to 5 attempts per minute.',
+      }),
+      preHandler: [validateBody(registerSchema)],
+    },
+    wrap(register),
   );
 
   app.post(

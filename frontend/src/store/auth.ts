@@ -14,6 +14,7 @@ interface AuthState {
   isChecking: boolean;
   error: string | null;
   login: (username: string, password: string) => Promise<boolean>;
+  register: (username: string, email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   clearError: () => void;
@@ -59,6 +60,7 @@ function safeParseUser(): AuthUser | null {
       email: parsed.email,
       role: parsed.role,
       permissions: parsed.permissions,
+      subscriptionEnabled: parsed.subscriptionEnabled === true,
     };
     return cleanUser;
   } catch {
@@ -92,6 +94,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           email: data.email,
           role: data.role,
           permissions: data.permissions,
+          subscriptionEnabled: data.subscriptionEnabled === true,
         };
         localStorage.setItem('auth-user', JSON.stringify(userData));
         set({ user: userData, isAuthenticated: true, isLoading: false, isChecking: false });
@@ -101,6 +104,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return false;
     } catch (err: unknown) {
       const msg = getErrorMessage(err, 'Login failed');
+      set({ error: msg, isLoading: false });
+      return false;
+    }
+  },
+
+  register: async (username, email, password) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await authApi.register(username, email, password);
+      if (res.data.success) {
+        const data = res.data.data;
+
+        if (data.token) {
+          localStorage.setItem('auth-token', data.token);
+        }
+        const userData: AuthUser = {
+          id: data.id,
+          username: data.username,
+          email: data.email,
+          role: data.role,
+          permissions: data.permissions,
+          subscriptionEnabled: data.subscriptionEnabled === true,
+        };
+        localStorage.setItem('auth-user', JSON.stringify(userData));
+        set({ user: userData, isAuthenticated: true, isLoading: false, isChecking: false });
+        return true;
+      }
+      set({ error: res.data.error || 'Registration failed', isLoading: false });
+      return false;
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Registration failed');
       set({ error: msg, isLoading: false });
       return false;
     }
@@ -146,6 +180,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           email: data.email,
           role: data.role,
           permissions: data.permissions,
+          subscriptionEnabled: data.subscriptionEnabled === true,
         };
         localStorage.setItem('auth-user', JSON.stringify(userData));
         set({ user: userData, isAuthenticated: true, isChecking: false });

@@ -8,8 +8,12 @@ export function routePageName(pathname: string): string {
   if (pathname === '/settings') return 'Settings';
   if (pathname === '/logs') return 'Logs';
   if (pathname === '/developer') return 'Developer Info';
+  if (pathname === '/plan') return 'Plan';
+  if (pathname === '/payments') return 'Payments';
   if (pathname === '/login') return 'Login';
+  if (pathname === '/register') return 'Register';
   if (pathname === '/setup') return 'Setup';
+  if (pathname === '/home') return 'Home';
 
   if (pathname.startsWith('/device/')) {
     const parts = pathname.split('/').filter(Boolean);

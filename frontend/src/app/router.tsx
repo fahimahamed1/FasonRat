@@ -1,13 +1,15 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AppLayout from '@/components/layout/AppLayout';
-import { AuthInitializer, SetupRoute, ProtectedRoute, PublicRoute, PermissionRoute } from './guards';
+import { AuthInitializer, SetupRoute, ProtectedRoute, PublicRoute, PermissionRoute, UserRoute } from './guards';
 import { NotFoundPage } from './not-found';
 import { LoadingSpinner } from './providers';
 import { TabErrorBoundary } from './TabErrorBoundary';
 
 const LoginPage = lazy(() => import('@/models/auth/pages/Login'));
+const RegisterPage = lazy(() => import('@/models/auth/pages/Register'));
 const SetupPage = lazy(() => import('@/models/auth/pages/Setup'));
+const HomePage = lazy(() => import('@/models/home/pages/Home'));
 const DashboardPage = lazy(() => import('@/models/dashboard/pages/Dashboard'));
 const DevicesPage = lazy(() => import('@/models/devices/pages/Devices'));
 const DevicePage = lazy(() => import('@/models/devices/pages/Device'));
@@ -16,6 +18,8 @@ const SettingsPage = lazy(() => import('@/models/settings/pages/Settings'));
 const LogsPage = lazy(() => import('@/models/logs/pages/Logs'));
 const UsersPage = lazy(() => import('@/models/users/pages/Users'));
 const DeveloperInfoPage = lazy(() => import('@/models/developer/pages/DeveloperInfo'));
+const PlanPage = lazy(() => import('@/models/subscription/pages/Plan'));
+const PaymentsPage = lazy(() => import('@/models/payments/pages/Payments'));
 
 const DeviceInfoPage = lazy(() => import('@/models/devices/pages/tabs/Info'));
 const SmsPage = lazy(() => import('@/models/devices/pages/tabs/Sms'));
@@ -86,6 +90,24 @@ export function AppRoutes() {
                 }
               />
               <Route
+                path="/register"
+                element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <PublicRoute>
+                      <RegisterPage />
+                    </PublicRoute>
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/home"
+                element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <HomePage />
+                  </Suspense>
+                }
+              />
+              <Route
                 path="/"
                 element={
                   <ProtectedRoute>
@@ -152,6 +174,26 @@ export function AppRoutes() {
                   element={
                     <Suspense fallback={<LoadingSpinner label="Developer Info" />}>
                       <DeveloperInfoPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="plan"
+                  element={
+                    <Suspense fallback={<LoadingSpinner label="Plan" />}>
+                      <UserRoute>
+                        <PlanPage />
+                      </UserRoute>
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="payments"
+                  element={
+                    <Suspense fallback={<LoadingSpinner label="Payments" />}>
+                      <PermissionRoute permission="payments:manage">
+                        <PaymentsPage />
+                      </PermissionRoute>
                     </Suspense>
                   }
                 />
