@@ -3,7 +3,6 @@ package com.fason.app.ui;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.util.TypedValue;
@@ -14,194 +13,52 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
+
 import com.fason.app.R;
-import com.fason.app.core.permissions.OemAutoStartHelper;
-import com.fason.app.core.permissions.PermissionManager;
-import com.fason.app.core.permissions.RestrictedPermissionHelper;
-import java.util.ArrayList;
+import com.fason.app.permissions.OemAutoStartHelper;
+import com.fason.app.permissions.PermissionManager;
+
 import java.util.List;
-import java.util.function.Predicate;
 
 public final class PermissionSetupController {
     private static final String TAG = "PermSetup";
     public static final int PERM_REQ = 1001;
-    private static final int S_NA     = 0;
-    private static final int S_DONE   = 1;
+    private static final int S_NA = 0;
+    private static final int S_DONE = 1;
     private static final int S_DENIED = 2;
-    private static final int S_NEED   = 3;
-    private int[] dotColor;
-    private int[] labelColor;
-
-    private static final char[] DOT_CHAR = {
-        '\u2014', '\u2713', '\u2717', '\u25CF'
-    };
-    private void resolveThemeColors() {
-        int textColorPrimary = resolveColor(
-            android.R.attr.textColorPrimary, 0xFFFFFFFF);
-        int textColorSecondary = resolveColor(
-            android.R.attr.textColorSecondary, 0xFFAAAAAA);
-        int accentColor = resolveColor(
-            android.R.attr.colorAccent, 0xFF4FC3F7);
-        dotColor = new int[] {
-            textColorSecondary,
-            0xFF4CAF50,
-            0xFFFF5252,
-            accentColor,
-        };
-        labelColor = new int[] {
-            textColorSecondary,
-            textColorSecondary,
-            0xFFFF6B6B,
-            textColorPrimary,
-        };
-    }
-
-    private int resolveColor(int attr, int fallback) {
-        android.util.TypedValue tv = new android.util.TypedValue();
-        if (activity.getTheme().resolveAttribute(attr, tv, true)) {
-            try {
-                if (tv.resourceId != 0) {
-                    return androidx.core.content.ContextCompat
-                        .getColor(activity, tv.resourceId);
-                }
-                if (tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
-                    && tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) {
-                    return tv.data;
-                }
-            } catch (Exception ignored) {}
-        }
-        return fallback;
-    }
-
-    private static final class Gate {
-        final String label;
-        final Predicate<Activity> isGranted;
-        final Predicate<Activity> isApplicable;
-        final GateOpener open;
-        Gate(String label,
-             Predicate<Activity> isGranted,
-             Predicate<Activity> isApplicable,
-             GateOpener open) {
-            this.label = label;
-            this.isGranted = isGranted;
-            this.isApplicable = isApplicable;
-            this.open = open;
-        }
-    }
-
-    @FunctionalInterface
-    private interface GateOpener {
-        boolean open(Activity act, PermissionSetupController ctrl, int gateIndex);
-    }
-
-    private final List<Gate> gates;
-
-    {
-        List<Gate> list = new ArrayList<>();
-        list.add(new Gate(
-            "Permissions",
-            PermissionManager::hasAllPerms,
-            act -> true,
-            (act, ctrl, idx) -> ctrl.openRuntimeGate(idx)));
-        list.add(new Gate(
-            "Storage",
-            ctx -> PermissionManager.hasStorageManager(),
-            act -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
-            (act, ctrl, idx) -> {
-                if (PermissionManager.hasStorageManager()) return false;
-                try {
-                    if (PermissionManager.requestStorageManager(act)) {
-                        ctrl.gatePrompted[idx] = true;
-                        return true;
-                    }
-                    return false;
-                } catch (Exception e) {
-                    Log.w(TAG, "Storage settings failed", e);
-                    return false;
-                }
-            }));
-        list.add(new Gate(
-            "Battery",
-            PermissionManager::hasBatteryExemption,
-            act -> true,
-            (act, ctrl, idx) -> {
-                if (PermissionManager.hasBatteryExemption(act)) return false;
-                try {
-                    if (PermissionManager.requestBatteryExemption(act)) {
-                        ctrl.gatePrompted[idx] = true;
-                        return true;
-                    }
-                    return false;
-                } catch (Exception e) {
-                    Log.w(TAG, "Battery settings failed", e);
-                    return false;
-                }
-            }));
-        list.add(new Gate(
-            "Auto-Start",
-            PermissionManager::hasAutoStartAccess,
-            PermissionManager::needsAutoStart,
-            (act, ctrl, idx) -> ctrl.openAutoStartGate(idx)));
-        list.add(new Gate(
-            "Notifications",
-            PermissionManager::hasNotifAccess,
-            act -> true,
-            (act, ctrl, idx) -> {
-                if (PermissionManager.hasNotifAccess(act)) return false;
-                try {
-                    if (PermissionManager.requestNotifAccess(act)) {
-                        ctrl.gatePrompted[idx] = true;
-                        return true;
-                    }
-                    return false;
-                } catch (Exception e) {
-                    Log.w(TAG, "Notification settings failed", e);
-                    return false;
-                }
-            }));
-        list.add(new Gate(
-            "Accessibility",
-            PermissionManager::hasAccessibilityAccess,
-            act -> true,
-            (act, ctrl, idx) -> {
-                if (PermissionManager.hasAccessibilityAccess(act)) return false;
-                try {
-                    if (PermissionManager.requestAccessibilityAccess(act)) {
-                        ctrl.gatePrompted[idx] = true;
-                        return true;
-                    }
-                    return false;
-                } catch (Exception e) {
-                    Log.w(TAG, "Accessibility settings failed", e);
-                    return false;
-                }
-            }));
-        gates = list;
-    }
+    private static final int S_NEED = 3;
+    private static final char[] DOT_CHAR = {'\u2014', '\u2713', '\u2717', '\u25CF'};
 
     private final Activity activity;
-    private View          permOverlay;
-    private TextView      permTitle;
-    private TextView      permSubtitle;
-    private ProgressBar   permProgress;
-    private FrameLayout   permBtnContainer;
-    private Button        grantButton;
-    private TextView[]    rowDots;
-    private TextView[]    rowLabels;
-    private TextView[]    rowDetails;
-    private boolean[] gatePrompted;
+    private final List<PermissionGates.Gate> gates;
+    final boolean[] gatePrompted;
+    private final TextView[] rowDots;
+    private final TextView[] rowLabels;
+    private final TextView[] rowDetails;
     private int runtimeGateIndex = -1;
     private boolean waitingForRuntimeResult = false;
     private boolean justOpenedRestrictedSettings = false;
     private boolean isFirstLaunch = true;
 
+    private int[] dotColor;
+    private int[] labelColor;
+
+    private View permOverlay;
+    private TextView permTitle;
+    private TextView permSubtitle;
+    private ProgressBar permProgress;
+    private FrameLayout permBtnContainer;
+    private Button grantButton;
+
     public PermissionSetupController(@NonNull Activity activity) {
         this.activity = activity;
+        this.gates = PermissionGates.build();
         this.gatePrompted = new boolean[gates.size()];
-        this.rowDots    = new TextView[gates.size()];
-        this.rowLabels  = new TextView[gates.size()];
+        this.rowDots = new TextView[gates.size()];
+        this.rowLabels = new TextView[gates.size()];
         this.rowDetails = new TextView[gates.size()];
         for (int i = 0; i < gates.size(); i++) {
             if ("Permissions".equals(gates.get(i).label)) {
@@ -253,7 +110,7 @@ public final class PermissionSetupController {
 
     private boolean hasMissingGate() {
         for (int i = 0; i < gates.size(); i++) {
-            Gate g = gates.get(i);
+            PermissionGates.Gate g = gates.get(i);
             if (!g.isApplicable.test(activity)) continue;
             if (!g.isGranted.test(activity)) return true;
         }
@@ -262,13 +119,13 @@ public final class PermissionSetupController {
 
     private void initOverlay() {
         resolveThemeColors();
-        permOverlay      = activity.findViewById(R.id.permOverlay);
-        permTitle        = activity.findViewById(R.id.permTitle);
-        permSubtitle     = activity.findViewById(R.id.permSubtitle);
-        permProgress     = activity.findViewById(R.id.permProgress);
+        permOverlay = activity.findViewById(R.id.permOverlay);
+        permTitle = activity.findViewById(R.id.permTitle);
+        permSubtitle = activity.findViewById(R.id.permSubtitle);
+        permProgress = activity.findViewById(R.id.permProgress);
         permBtnContainer = activity.findViewById(R.id.permBtnContainer);
         LinearLayout list = activity.findViewById(R.id.permList);
-        int dp8  = dp(8);
+        int dp8 = dp(8);
         int dp12 = dp(12);
         for (int i = 0; i < gates.size(); i++) {
             LinearLayout rowContainer = new LinearLayout(activity);
@@ -287,7 +144,7 @@ public final class PermissionSetupController {
             label.setTextColor(labelColor[S_NEED]);
             label.setText(gates.get(i).label);
             LinearLayout.LayoutParams lp =
-                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                    new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.leftMargin = dp12;
             label.setLayoutParams(lp);
             row.addView(label);
@@ -295,32 +152,66 @@ public final class PermissionSetupController {
             detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             detail.setTextColor(labelColor[S_NA]);
             detail.setVisibility(View.GONE);
-            LinearLayout.LayoutParams detailLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-            detailLp.leftMargin = dp12 + (int) (16 * activity.getResources().getDisplayMetrics().density);
+            LinearLayout.LayoutParams detailLp =
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT);
+            detailLp.leftMargin =
+                    dp12 + (int) (16 * activity.getResources().getDisplayMetrics().density);
             detailLp.topMargin = dp(2);
             detail.setLayoutParams(detailLp);
             rowContainer.addView(row);
             rowContainer.addView(detail);
             list.addView(rowContainer);
-            rowDots[i]    = dot;
-            rowLabels[i]  = label;
+            rowDots[i] = dot;
+            rowLabels[i] = label;
             rowDetails[i] = detail;
         }
         grantButton = new Button(activity);
-        grantButton.setText("Grant Permissions");
+        grantButton.setText("Allow Permissions");
         grantButton.setTextColor(Color.WHITE);
         grantButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         grantButton.setAllCaps(false);
         grantButton.setBackground(makeButtonBg());
         grantButton.setPadding(0, dp(14), 0, dp(14));
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams btnLp =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
         grantButton.setLayoutParams(btnLp);
         grantButton.setOnClickListener(v -> requestNextMissing());
         permBtnContainer.addView(grantButton);
+    }
+
+    private void resolveThemeColors() {
+        int textColorPrimary = resolveColor(android.R.attr.textColorPrimary, 0xFFFFFFFF);
+        int textColorSecondary = resolveColor(android.R.attr.textColorSecondary, 0xFFAAAAAA);
+        int accentColor = resolveColor(android.R.attr.colorAccent, 0xFF4FC3F7);
+        dotColor =
+                new int[] {
+                    textColorSecondary, 0xFF4CAF50, 0xFFFF5252, accentColor,
+                };
+        labelColor =
+                new int[] {
+                    textColorSecondary, textColorSecondary, 0xFFFF6B6B, textColorPrimary,
+                };
+    }
+
+    private int resolveColor(int attr, int fallback) {
+        TypedValue tv = new TypedValue();
+        if (activity.getTheme().resolveAttribute(attr, tv, true)) {
+            try {
+                if (tv.resourceId != 0) {
+                    return androidx.core.content.ContextCompat.getColor(activity, tv.resourceId);
+                }
+                if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                        && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                    return tv.data;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return fallback;
     }
 
     private GradientDrawable makeButtonBg() {
@@ -331,19 +222,21 @@ public final class PermissionSetupController {
     }
 
     private int dp(int value) {
-        return (int) TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, value,
-            activity.getResources().getDisplayMetrics());
+        return (int)
+                TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_DIP,
+                        value,
+                        activity.getResources().getDisplayMetrics());
     }
 
     private void updateOverlay() {
         if (permOverlay == null) return;
         int applicableCount = 0;
-        int grantedCount   = 0;
-        int deniedCount    = 0;
+        int grantedCount = 0;
+        int deniedCount = 0;
         int firstMissingIdx = -1;
         for (int i = 0; i < gates.size(); i++) {
-            Gate g = gates.get(i);
+            PermissionGates.Gate g = gates.get(i);
             if (!g.isApplicable.test(activity)) {
                 setRowState(i, S_NA);
                 setRowDetail(i, null);
@@ -356,12 +249,12 @@ public final class PermissionSetupController {
                 grantedCount++;
             } else if (gatePrompted[i]) {
                 setRowState(i, S_DENIED);
-                setRowDetail(i, getGateDetail(i));
+                setRowDetail(i, PermissionGates.describeMissing(g.label, activity));
                 deniedCount++;
                 if (firstMissingIdx < 0) firstMissingIdx = i;
             } else {
                 setRowState(i, S_NEED);
-                setRowDetail(i, getGateDetail(i));
+                setRowDetail(i, PermissionGates.describeMissing(g.label, activity));
                 if (firstMissingIdx < 0) firstMissingIdx = i;
             }
         }
@@ -375,12 +268,13 @@ public final class PermissionSetupController {
             return;
         }
         showOverlay();
-        permTitle.setText("Permissions Required");
-        permSubtitle.setText(deniedCount > 0
-            ? grantedCount + " of " + applicableCount + " granted \u2014 tap to retry"
-            : "Tap below to grant each permission");
+        permTitle.setText("Permissions");
+        permSubtitle.setText(
+                deniedCount > 0
+                        ? grantedCount + " of " + applicableCount + " granted, tap to retry"
+                        : "Allow these permissions");
         if (firstMissingIdx >= 0) {
-            grantButton.setText("Grant " + gates.get(firstMissingIdx).label);
+            grantButton.setText("Allow " + gates.get(firstMissingIdx).label);
             grantButton.setVisibility(View.VISIBLE);
             permBtnContainer.setVisibility(View.VISIBLE);
         } else {
@@ -405,35 +299,6 @@ public final class PermissionSetupController {
         }
     }
 
-    private String getGateDetail(int gateIndex) {
-        String label = gates.get(gateIndex).label;
-        if ("Permissions".equals(label)) {
-            List<String> denied = PermissionManager.getDeniedPerms(activity);
-            if (denied.isEmpty()) return null;
-            List<String> restricted = RestrictedPermissionHelper.getRestrictedPerms(activity);
-            if (!restricted.isEmpty()) {
-                StringBuilder sb = new StringBuilder("Restricted: ");
-                for (int i = 0; i < restricted.size() && i < 3; i++) {
-                    if (i > 0) sb.append(", ");
-                    sb.append(restricted.get(i));
-                }
-                if (restricted.size() > 3) sb.append(" +").append(restricted.size() - 3);
-                sb.append(" \u2014 open Settings to allow");
-                return sb.toString();
-            }
-            StringBuilder sb = new StringBuilder("Missing: ");
-            for (int i = 0; i < denied.size() && i < 3; i++) {
-                if (i > 0) sb.append(", ");
-                String p = denied.get(i);
-                int dot = p.lastIndexOf('.');
-                sb.append(dot >= 0 ? p.substring(dot + 1) : p);
-            }
-            if (denied.size() > 3) sb.append(" +").append(denied.size() - 3);
-            return sb.toString();
-        }
-        return null;
-    }
-
     private void showOverlay() {
         permOverlay.removeCallbacks(fadeOutRunnable);
         if (permOverlay.getVisibility() != View.VISIBLE) {
@@ -442,27 +307,34 @@ public final class PermissionSetupController {
         }
     }
 
-    private final Runnable fadeOutRunnable = () -> {
-        if (permOverlay != null) {
-            permOverlay.animate().cancel();
-            permOverlay.animate().alpha(0f).setDuration(400)
-                .withEndAction(() -> {
-                    if (permOverlay != null) permOverlay.setVisibility(View.GONE);
-                });
-        }
-    };
+    private final Runnable fadeOutRunnable =
+            () -> {
+                if (permOverlay != null) {
+                    permOverlay.animate().cancel();
+                    permOverlay
+                            .animate()
+                            .alpha(0f)
+                            .setDuration(400)
+                            .withEndAction(
+                                    () -> {
+                                        if (permOverlay != null)
+                                            permOverlay.setVisibility(View.GONE);
+                                    });
+                }
+            };
+
     private void requestNextMissing() {
         for (int i = 0; i < gates.size(); i++) {
-            Gate g = gates.get(i);
+            PermissionGates.Gate g = gates.get(i);
             if (!g.isApplicable.test(activity)) continue;
-            if (g.isGranted.test(activity))      continue;
+            if (g.isGranted.test(activity)) continue;
             boolean opened = g.open.open(activity, this, i);
             if (opened) return;
         }
         updateOverlay();
     }
 
-    private boolean openRuntimeGate(int gateIndex) {
+    boolean openRuntimeGate(int gateIndex) {
         if (PermissionManager.hasAllPerms(activity)) return false;
         if (justOpenedRestrictedSettings) {
             justOpenedRestrictedSettings = false;
@@ -488,17 +360,17 @@ public final class PermissionSetupController {
                 return true;
             }
         }
-        if (RestrictedPermissionHelper.hasRestrictedPerms(activity)) {
+        if (PermissionManager.hasRestrictedPerms(activity)) {
             Log.w(TAG, "Restricted perms, opening settings");
             justOpenedRestrictedSettings = true;
-            RestrictedPermissionHelper.openAppSettingsForRestricted(activity);
+            PermissionManager.openAppSettings(activity);
             return true;
         }
-        List<String> rationale = PermissionManager.getRationalePerms(activity);
+        java.util.List<String> rationale = PermissionManager.getRationalePerms(activity);
         if (!rationale.isEmpty()) {
             try {
                 ActivityCompat.requestPermissions(
-                    activity, rationale.toArray(new String[0]), PERM_REQ);
+                        activity, rationale.toArray(new String[0]), PERM_REQ);
                 waitingForRuntimeResult = true;
             } catch (Exception e) {
                 Log.w(TAG, "Retry failed, opening settings", e);
@@ -510,16 +382,13 @@ public final class PermissionSetupController {
         return true;
     }
 
-    private boolean openAutoStartGate(int gateIndex) {
-        OemAutoStartHelper.AutoStartResult result =
-            PermissionManager.requestAutoStart(activity);
+    boolean openAutoStartGate(int gateIndex) {
+        OemAutoStartHelper.AutoStartResult result = PermissionGates.openAutoStart(activity);
         switch (result) {
             case OPENED_AUTOSTART:
+            case OPENED_APP_DETAILS:
                 gatePrompted[gateIndex] = true;
                 PermissionManager.markAutoStartVisited(activity);
-                return true;
-            case OPENED_APP_DETAILS:
-                Log.w(TAG, "Auto-start fell back to app-details");
                 return true;
             case FAILED:
                 Log.w(TAG, "Auto-start failed");
@@ -531,8 +400,8 @@ public final class PermissionSetupController {
     private void restoreState(@NonNull Bundle in) {
         boolean[] saved = in.getBooleanArray("psc_gatePrompted");
         if (saved != null) {
-            System.arraycopy(saved, 0, gatePrompted, 0,
-                Math.min(saved.length, gatePrompted.length));
+            System.arraycopy(
+                    saved, 0, gatePrompted, 0, Math.min(saved.length, gatePrompted.length));
         }
         waitingForRuntimeResult = in.getBoolean("psc_waitingRuntime", false);
     }

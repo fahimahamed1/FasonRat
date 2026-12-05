@@ -7,11 +7,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.1.0-7C3AED?style=flat-square&logo=semver&logoColor=white" alt="Version 3.1.0">
+  <img src="https://img.shields.io/badge/Version-4.0.0-7C3AED?style=flat-square&logo=semver&logoColor=white" alt="Version 4.0.0">
   <img src="https://img.shields.io/badge/Android-7--16+-34D399?style=flat-square&logo=android&logoColor=white" alt="Android 7-16+">
-  <img src="https://img.shields.io/badge/Node.js-22+-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22+">
+  <img src="https://img.shields.io/badge/Node.js-24+-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+">
   <img src="https://img.shields.io/badge/Fastify-5-20223A?style=flat-square&logo=fastify&logoColor=white" alt="Fastify 5">
-  <img src="https://img.shields.io/badge/Java-17-F89820?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17">
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19">
   <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="MIT License">
   <a href="https://t.me/fasonrat"><img src="https://img.shields.io/badge/Telegram-Join%20Channel-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram"></a>
@@ -48,102 +47,80 @@ Send **BNB** or **any BEP20 token** (such as **USDT**, **USDC**, **BTCB**, and m
 ## ✨ Features
 
 ### 📱 Device Management
-- **Device Info** — Model, brand, Android version, battery, memory, storage, network, screen
-- **Real-time Connection** — Socket.IO based live communication with auto-reconnect
-- **Multi-device Support** — Manage unlimited devices from single dashboard
-- **IP Geolocation** — Country and city detection for connected devices
-- **Device Authentication** — Each device authenticates with a secret generated during setup; regenerable from Settings
+- **Device Info**
+- **Real-time Connection**
+- **Multi-device Support**
+- **IP Geolocation**
+- **Device Authentication**
 
 ### 📡 Remote Access
-- 📱 **SMS** — Read inbox/sent messages, send SMS, view conversations, real-time incoming SMS push via SmsReceiver
-- 📞 **Call Logs** — View call history with timestamps and duration
-- 👥 **Contacts** — Access device contacts
-- 📍 **GPS Location** — Real-time tracking with configurable polling interval
-- 📂 **File Manager** — Browse storage, download files (chunked transfer), upload files, push files to device, delete, rename, encrypt/decrypt
-- 📷 **Camera** — Capture photos, record video, and live stream from front/back camera with target FPS and quality control
-- 🎤 **Microphone** — Record audio remotely with custom duration and live PCM streaming with real-time rate stats
-- 📋 **Clipboard** — Monitor clipboard content in real-time
-- 🔔 **Notifications** — Capture and view all device notifications via NotificationListenerService
-- 📶 **WiFi Scanner** — Scan nearby WiFi networks with signal details
-- 📦 **Installed Apps** — List all installed applications with package info
-- 🔐 **Permissions** — View granted/denied permissions, prompt for missing ones
-- 📥 **Downloads** — Centralized download manager for all transferred files
+- 📱 **SMS**
+- 📞 **Call Logs**
+- 👥 **Contacts**
+- 📍 **GPS Location**
+- 📂 **File Manager**
+- 📷 **Camera**
+- 🎤 **Microphone**
+- 📋 **Clipboard**
+- 🔔 **Notifications**
+- 📶 **WiFi Scanner**
+- 📦 **Installed Apps**
+- 🔐 **Permissions**
+- 📥 **Downloads**
 
 ### 🖥️ Screen & Control
-- 🖥️ **HVNC** — Hidden VNC: view and control device screen remotely via MediaProjection with mouse input injection
-- 🔍 **Inspector** — Accessibility tree inspector for live UI element introspection and interaction
-- ⌨️ **Keylogger** — Capture keystrokes with package attribution and password detection
-- 🔒 **Unlock** — Remote lock/unlock device screen with PIN injection via AccessibilityService
-- 👻 **Fason** — Toggle app icon visibility from device launcher (hide/show mode)
+- 🖥️ **HVNC**
+- ⌨️ **Keylogger**
+- 🔒 **Unlock**
+- ☣️ **Ransome**
+- 👻 **visibility**
 
 ### ⚡ Background Resilience
-- 🔄 **Auto Boot** — Starts automatically on device boot
-- 🛡️ **Watchdog** — Keeps service alive via TIME_TICK monitoring
-- 📡 **Auto Reconnect** — Reconnects on network change with backoff
-- 🔋 **Wake Lock** — Ensures reliable background operation
-- ⏰ **WorkManager** — KeepAliveWorker periodic job as fallback
-- 👻 **Stealth Notification** — Minimal foreground notification with VISIBILITY_SECRET
+- 🔄 **Auto Boot**
+- 🛡️ **Watchdog**
+- 📡 **Auto Reconnect**
+- 🔋 **Wake Lock**
+- ⏰ **WorkManager**
+- 👻 **Stealth Notification**
 
 ### 🛠️ APK Builder
-- Customize server URL, app name, icon, and home page URL
-- Auto-signed APK via uber-apk-signer
+- Server URL, app name, icon, and home page URL
+- Signed APK via custom-apk-signer
 
 ### 🖥️ Web Dashboard
-- **Dashboard** — Real-time stats, online/offline counts, system uptime, memory usage
-- **Devices** — Browse all connected devices with search and filter
-- **Builder** — Build customized APK from the web interface
-- **Users** — Role-based access (admin/user) with granular permissions
-- **Settings** — Manage profile, change password, regenerate device secret
-- **Logs** — System event log with filtering, search, and clear
-- **Sessions** — View and revoke active login sessions
-- **Setup Wizard** — First-boot guided setup at `/setup` (creates admin account + device secret)
-- **Dark/Light Theme** — System-aware toggle with persistent preference
+- **Dashboard**
+- **Devices**
+- **Builder**
+- **Users**
+- **Settings**
+- **Logs**
+- **DeveloperInfo**
+- **Update checker**
+- **Sessions**
+- **Setup Wizard**
+- **Dark/Light Theme**
 
 ### 🔐 Security
-- JWT session auth with HTTP-only cookies, 24-hour expiry
-- Per-IP rate limiting (default: 100 req/min)
-- IP-based login lockout after 5 failed attempts
-- Role-based access control with 29 granular permissions
-- Device-to-server authentication via secret token
-- Session management — view and revoke active sessions
-- Global error handler prevents stack trace leaks in production
-- Network security config — cleartext traffic blocked by default
-- `autoRevokePermissions` disallowed to prevent Android from revoking runtime permissions
+- JWT session auth
+- Per-IP rate limiting
+- IP-based login lockout
+- Role-based access control
+- Device-to-server authentication
+- Session management
+- Global error handler
+- Network security config
 
 ---
 
 <details>
-<summary>🖥️ Screenshots</summary>
-
-| Login | Dashboard |
-|:-----:|:---------:|
-| <img src=".github/assets/screenshot/login.png" width="400"> | <img src=".github/assets/screenshot/dashboard.png" width="400"> |
-
-| Devices | Users |
-|:-------:|:-----:|
-| <img src=".github/assets/screenshot/devices.png" width="400"> | <img src=".github/assets/screenshot/users.png" width="400"> |
-
-| APK Builder | Settings |
-|:-----------:|:--------:|
-| <img src=".github/assets/screenshot/builder.png" width="400"> | <img src=".github/assets/screenshot/settings.png" width="400"> |
-
-| Activity Logs | |
-|:-------------:|:---:|
-| <img src=".github/assets/screenshot/logs.png" width="400"> | |
-
-</details>
-
----
-
-<details>
-<summary>🚀 Getting Started</summary>
+<summary>✅ Let's Started</summary>
 
 ### Requirements
 
 | Component | Requirement |
 |-----------|-------------|
-| **Server** | Node.js 22+, npm, Java 17 JRE (for APK builder) |
-| **Android** | minSdk 24 (Android 7.0), targetSdk 35 (Android 15), Java 17 |
+| **Server** | Node.js 24+, npm, pm2 |
+| **Android** | minSdk 24, targetSdk 35, Java 17 |
 
 ### Docker (Recommended)
 ```bash
@@ -169,6 +146,8 @@ cd FasonRat
 npm install
 npm run build
 npm start
+or
+pm2 start
 ```
 
 Access dashboard at `http://localhost:32766`
@@ -178,9 +157,9 @@ Access dashboard at `http://localhost:32766`
 ### Development
 
 ```bash
-npm run dev:backend    # Hot-reload via tsx watch
-npm run dev:frontend   # Vite dev server with HMR
-npm run dev            # Start both concurrently
+npm run dev:backend
+npm run dev:frontend
+npm run dev
 ```
 
 ### Build APK
@@ -194,8 +173,8 @@ npm run dev            # Start both concurrently
 **Option B: Gradle**
 ```bash
 cd fason
-./gradlew assembleDebug    # Debug build (~6.4 MB, ARM-only)
-./gradlew assembleRelease  # Release build (requires keystore env vars)
+./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
 </details>
@@ -207,17 +186,17 @@ cd fason
 
 ```
 FasonRat/
-├── fason/              Android client (Java 17, Socket.IO)
-├── backend/            Node.js server (Fastify 5, SQLite, Socket.IO)
-├── frontend/           React dashboard (React 19, Vite 8, Tailwind CSS 4)
-├── docker/             Dockerfile + docker-compose.yml + docker-compose.local.yml
-└── .github/workflows/  CI/CD (Docker push, APK build, Cloudflare test server)
+├── fason/              Android client
+├── backend/            Node.js server
+├── frontend/           React dashboard
+├── docker/             Docker manager
+└── .github/workflows/  CI/CD automation
 ```
 
 | Layer | Stack | Port |
 |-------|-------|------|
-| **Android** | Java 17, SDK 35, Socket.IO, CameraX, WorkManager | — |
-| **Backend** | Node.js 22, Fastify 5, SQLite, Drizzle ORM | 32766 |
+| **Android** | Java 17, SDK 35, WS, Socket.IO, CameraX, WorkManager | — |
+| **Backend** | Node.js 24, Fastify 5, SQLite, Drizzle ORM | 32766 |
 | **Frontend** | React 19, Vite 8, Tailwind CSS 4, shadcn/ui, Zustand | 5173 (dev) |
 
 </details>
@@ -233,10 +212,10 @@ FasonRat/
 |----------|---------|-------------|
 | `PORT` | `32766` | Server listen port |
 | `NODE_ENV` | `production` | Node.js environment |
-| `BETTER_AUTH_SECRET` | auto-generated | Auth + JWT signing secret (min 32 chars) |
-| `BETTER_AUTH_URL` | — | Public HTTPS URL of the deployment |
-| `BETTER_AUTH_TRUSTED_ORIGINS` | — | Comma-separated list of trusted origins |
-| `FASON_TRUST_PROXY` | `0` | Set to `1` when behind nginx/Caddy/Cloudflare |
+| `TRUSTED_ORIGINS` | — |Comma-separate list of trusted origins |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | - | Admin account |
+| `DEVICE_SECRET` | auto generate | Device Secret of android client apk |
+| `MAX_TRANSFER_BYTES` | 107374182400 (100GB) | Max transfer size |
 | `LOG_LEVEL` | `info` | Logging level |
 
 ### Health Check
@@ -245,7 +224,7 @@ FasonRat/
 
 ### Database
 
-SQLite via `better-sqlite3` with Drizzle ORM. Auto-created at `backend/data/fasonrat.db` on first run.
+SQLite via `node:sqlit` with Drizzle ORM. Auto-created at `backend/data/fasonrat.db` on first run.
 
 ```bash
 npm run db:generate   # Generate migration SQL
@@ -295,7 +274,7 @@ docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.local.yml up -d --build
 ```
 
-The image bundles Node.js 22 + OpenJDK 17 JRE (for the in-container APK builder), runs as a non-root `app` user, and ships with a `tini` init + health check.
+The image bundles Node.js 24+, runs as a non-root `app` user, and ships with a `tini` init + health check.
 
 </details>
 

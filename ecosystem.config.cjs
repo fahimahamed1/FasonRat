@@ -1,0 +1,25 @@
+module.exports = {
+  apps: [{
+    name: 'fason',
+    cwd: './backend',
+    script: 'dist/main.js',
+    instances: 1,
+    exec_mode: 'fork',
+    env: {
+      NODE_ENV: 'production',
+    },
+    autorestart: true,
+    watch: false,
+    max_restarts: 10,
+    restart_delay: 3000,
+    kill_timeout: 5000,
+    listen_timeout: 10000,
+    shutdown_with_message: false,
+    error_file: './data/logs/pm2-error.log',
+    out_file: './data/logs/pm2-out.log',
+    merge_logs: true,
+    log_date_format: 'YYYY-MM-DD HH:mm:ss',
+    max_memory_restart: '2G',
+    min_uptime: 5000,
+  }],
+};

@@ -14,7 +14,14 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@shared/*": ["./src/shared/*"],
+      "@core/*": ["./src/core/*"],
+      "@modules/*": ["./src/modules/*"],
+      "@config/*": ["./src/config/*"],
+      "@db/*": ["./src/db/*"]
+    }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "data"]

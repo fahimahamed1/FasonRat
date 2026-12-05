@@ -2,32 +2,149 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fason - Control Panel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <meta name="color-scheme" content="light dark" />
+
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f9f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0f" />
+
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fason" />
+
+    <meta name="format-detection" content="telephone=no" />
+
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' wss: ws:; img-src 'self' blob: data: https://*.tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <title>Fason · Control Panel</title>
+    <meta
+      name="description"
+      content="Fason control panel for managing Android devices remotely."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+      crossorigin="anonymous"
+    />
   </head>
   <body>
     <div id="root">
-      <div id="preloader" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#09090b;transition:opacity .3s ease">
-        <div style="display:flex;flex-direction:column;align-items:center;gap:16px">
-          <svg width="40" height="40" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="7" fill="#863bff"/>
-            <path d="M9 9h14v3.5H13.5v4H21v3.5h-7.5V27H9V9z" fill="white"/>
-            <circle cx="23" cy="8.75" r="1.5" fill="#47bfff"/>
-            <circle cx="22" cy="20.75" r="1.2" fill="#47bfff" opacity="0.7"/>
-          </svg>
-          <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
-            <span style="color:#fafafa;font-family:Inter,system-ui,sans-serif;font-size:14px;font-weight:600">Fason</span>
-            <div style="width:80px;height:2px;border-radius:1px;background:#27272a;overflow:hidden">
-              <div style="width:40%;height:100%;border-radius:1px;background:#863bff;animation:preloader-slide 1.2s ease-in-out infinite"></div>
+      <div
+        id="preloader"
+        aria-hidden="true"
+        style="
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #0a0a0f;
+          transition: opacity 0.4s ease;
+        "
+      >
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 20px">
+          <div style="position: relative; width: 56px; height: 56px">
+            <div
+              style="position:absolute;inset:0;border-radius:14px;background:linear-gradient(135deg,#7C5CFF 0%,#22D3EE 100%);opacity:.2;filter:blur(12px"
+            ></div>
+            <svg
+              width="56"
+              height="56"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              style="position: relative"
+            >
+              <rect width="32" height="32" rx="8" fill="url(#fason-grad)" />
+              <defs>
+                <linearGradient id="fason-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#7C5CFF" />
+                  <stop offset="1" stop-color="#5B3FD6" />
+                </linearGradient>
+              </defs>
+              <path d="M9 9h14v3.5H13.5v4H21v3.5h-7.5V27H9V9z" fill="white" />
+              <circle cx="23" cy="8.75" r="1.5" fill="#22D3EE" />
+              <circle cx="22" cy="20.75" r="1.2" fill="#22D3EE" opacity="0.7" />
+            </svg>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+            <span
+              style="
+                color: #fafafa;
+                font-family: Inter, system-ui, sans-serif;
+                font-size: 14px;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+              "
+              >Fason</span
+            >
+            <div
+              style="
+                width: 96px;
+                height: 2px;
+                border-radius: 1px;
+                background: #1a1a24;
+                overflow: hidden;
+                position: relative;
+              "
+            >
+              <div
+                style="
+                  position: absolute;
+                  inset: 0;
+                  width: 40%;
+                  border-radius: 1px;
+                  background: linear-gradient(90deg, transparent, #7c5cff, transparent);
+                  animation: preloader-slide 1.4s ease-in-out infinite;
+                "
+              ></div>
             </div>
           </div>
         </div>
       </div>
-      <style>@keyframes preloader-slide{0%{transform:translateX(-100%)}50%{transform:translateX(150%)}100%{transform:translateX(-100%)}}</style>
+      <style>
+        @keyframes preloader-slide {
+          0% {
+            transform: translateX(-100%);
+          }
+          50% {
+            transform: translateX(250%);
+          }
+          100% {
+            transform: translateX(-100%);
+          }
+        }
+        html,
+        body {
+          margin: 0;
+          padding: 0;
+          background: #0a0a0f;
+        }
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+          background: rgba(124, 92, 255, 0.2);
+          border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: rgba(124, 92, 255, 0.4);
+        }
+      </style>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

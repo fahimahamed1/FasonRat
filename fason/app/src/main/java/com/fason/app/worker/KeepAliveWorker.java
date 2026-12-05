@@ -1,53 +1,58 @@
 package com.fason.app.worker;
 
 import android.content.Context;
-import android.content.Intent;
+
 import androidx.annotation.NonNull;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
-import com.fason.app.core.Protocol;
+
 import com.fason.app.core.network.SocketClient;
-import com.fason.app.receiver.WatchdogReceiver;
+import com.fason.app.service.MainService;
+
+import java.util.concurrent.TimeUnit;
 
 public class KeepAliveWorker extends Worker {
+    private static final String WORK_NAME = "KeepAliveWork";
+    private static final long INTERVAL_MINUTES = 15;
+
     public KeepAliveWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
+    }
+
+    public static void schedule(Context context) {
+        try {
+            PeriodicWorkRequest work =
+                    new PeriodicWorkRequest.Builder(
+                                    KeepAliveWorker.class, INTERVAL_MINUTES, TimeUnit.MINUTES)
+                            .build();
+            WorkManager.getInstance(context)
+                    .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, work);
+        } catch (Exception ignored) {
+        }
     }
 
     @NonNull
     @Override
     public Result doWork() {
-        if (WatchdogReceiver.isActive(getApplicationContext())) {
-            respawnService();
+        if (MainService.isServiceAlive()) {
             ensureSocket();
+        } else {
+            MainService.start(getApplicationContext());
         }
         return Result.success();
-    }
-
-    private void respawnService() {
-        try {
-            Intent intent = new Intent(getApplicationContext(), WatchdogReceiver.class);
-            intent.setAction(Protocol.BC_RESPAWN_SERVICE);
-            getApplicationContext().sendBroadcast(intent);
-        } catch (Exception ignored) {}
     }
 
     private void ensureSocket() {
         try {
             SocketClient client = SocketClient.getInstance();
-            if (client == null) {
-                if (com.fason.app.service.MainService.getInstance() != null) {
-                    return;
-                }
-                SocketClient.reset();
-                client = SocketClient.getInstance();
-                if (client == null) return;
-            }
-            if (client.getSocket() != null && !client.getSocket().connected()) {
-                client.reconnect();
-            } else if (client.getSocket() == null) {
+            if (client == null) return;
+            if (!client.isConnected()) {
                 client.reconnect();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 }

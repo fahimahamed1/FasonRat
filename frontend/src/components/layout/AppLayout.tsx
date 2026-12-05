@@ -3,17 +3,41 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './sidebar';
 import Header from './header';
 import MobileNav from './mobile-nav';
-import { useDevicesStore } from '@/store/devices';
-import { initAdminSocket, disconnectAdminSocket } from '@/services/socket';
+import { DeviceMobileNav } from '@/components/device/DeviceMobileNav';
+import { useDevicesStore } from '@/models/devices/store';
+import { initAdminSocket, disconnectAdminSocket } from '@/lib/socket-client';
+import { Toaster } from '@/components/ui/toast';
+import { CommandPalette } from '@/components/CommandPalette';
+import { usePrefetchRoutes } from '@/hooks/usePrefetchRoutes';
+import { routePageName } from '@/app/route-titles';
+
+function isDeviceRoute(pathname: string): boolean {
+  return pathname.startsWith('/device/');
+}
 
 export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const fetchDashboard = useDevicesStore((s) => s.fetchDashboard);
+  const onDeviceRoute = isDeviceRoute(location.pathname);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const stored = localStorage.getItem('fason-sidebar-collapsed');
+    if (stored === 'true') setCollapsed(true);
+  }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem('fason-sidebar-collapsed', String(next));
+      return next;
+    });
+  };
 
   const fetchDashboardRef = useRef(fetchDashboard);
   useEffect(() => {
@@ -33,33 +57,68 @@ export default function AppLayout() {
       if (debounceTimer) clearTimeout(debounceTimer);
       disconnectAdminSocket();
     };
-
   }, []);
 
+  usePrefetchRoutes([
+    () => import('@/models/devices/pages/Devices'),
+    () => import('@/models/builder/pages/Builder'),
+    () => import('@/models/settings/pages/Settings'),
+    () => import('@/models/logs/pages/Logs'),
+    () => import('@/models/users/pages/Users'),
+  ]);
+
+  const announcement = routePageName(location.pathname);
+
   return (
-    <div className="h-screen overflow-hidden flex">
-      <aside className="hidden lg:flex lg:shrink-0">
-        <Sidebar />
-      </aside>
+    <div className="flex h-[100dvh] overflow-hidden bg-background">
+      {}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-md focus:border focus:border-hairline focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-elevation-3"
+      >
+        Skip to main content
+      </a>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header onMobileMenuOpen={() => setMobileOpen(true)} />
-
-        <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="p-4 md:p-6 lg:p-8">
-            <Outlet />
-          </div>
-        </main>
-
-        <footer className="shrink-0 border-t border-border bg-background px-4 md:px-6 lg:px-8 py-3">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <img src="/logo.svg" alt="Fason" className="h-5 shrink-0" />
-            <a href="https://github.com/fahimahamed1" target="_blank" rel="noopener noreferrer" className="footer-credit">Made by <span className="footer-name">Fahim Ahamed</span></a>
-          </div>
-        </footer>
+      {}
+      <div aria-live="polite" className="sr-only">
+        {announcement}
       </div>
 
-      <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      {!onDeviceRoute && <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <Header
+          onMobileMenuOpen={() => setMobileOpen(true)}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapsed}
+          hideCollapse={onDeviceRoute}
+        />
+
+        {onDeviceRoute ? (
+          <div className="flex flex-1 overflow-hidden">
+            <Outlet />
+          </div>
+        ) : (
+          <main
+            id="main-content"
+            tabIndex={-1}
+            aria-label="Main content"
+            className="flex-1 overflow-y-auto overflow-x-hidden outline-none focus-visible:ring-0"
+          >
+            <div className="mx-auto w-full max-w-[1600px] animate-in p-4 md:p-6 lg:p-8">
+              <Outlet />
+            </div>
+          </main>
+        )}
+      </div>
+
+      {onDeviceRoute ? (
+        <DeviceMobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      ) : (
+        <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      )}
+      <Toaster />
+      <CommandPalette />
     </div>
   );
 }

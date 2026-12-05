@@ -1,0 +1,17 @@
+{
+  "version": "4.0.0",
+  "name": "FasonRat",
+  "tagline": "Modern Android Remote Management Suite",
+  "repo": "fahimahamed1/FasonRat",
+  "repoUrl": "https://github.com/fahimahamed1/FasonRat",
+  "license": "MIT",
+  "developer": {
+    "name": "Fahim Ahamed",
+    "role": "Full-Stack Developer",
+    "bio": "Building security tools and Android management systems.",
+    "socials": [
+      { "label": "FasonRat Channel", "url": "https://t.me/fasonrat" },
+      { "label": "Contact", "url": "https://t.me/fahimahamed4" }
+    ]
+  }
+}

@@ -8,10 +8,9 @@ android {
         applicationId 'com.fason.app'
         minSdk 24
         targetSdk 35
-        versionCode 13
-        versionName "3.1.0"
+        versionCode 14
+        versionName "4.0.0"
     }
-
     signingConfigs {
         release {
             def keystoreFile = System.getenv("KEYSTORE_FILE")
@@ -23,12 +22,10 @@ android {
             }
         }
     }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-
     buildTypes {
         debug {
             minifyEnabled false
@@ -46,7 +43,6 @@ android {
             }
         }
     }
-
     lint {
         abortOnError false
         checkReleaseBuilds false
@@ -63,5 +59,7 @@ dependencies {
     implementation 'androidx.camera:camera-camera2:1.4.1'
     implementation 'androidx.camera:camera-lifecycle:1.4.1'
     implementation 'androidx.camera:camera-video:1.4.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime:2.8.7'
     implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 }

@@ -1,36 +1,118 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import * as React from 'react';
+import { cn } from '@/shared/utils';
+import { useScrollLock } from '@/hooks/useScrollLock';
 
-function Dialog({ open, onOpenChange, children }: {
+type Size = 'sm' | 'default' | 'lg' | 'xl';
+
+interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
-}) {
-  const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
+  size?: Size;
+}
 
+const sizeClasses: Record<Size, string> = {
+  sm: 'max-w-sm',
+  default: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+};
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable]:not([contenteditable=false])',
+].join(', ');
+
+const openDialogStack: Array<{ close: () => void }> = [];
+
+function Dialog({ open, onOpenChange, children, size = 'default' }: DialogProps) {
+  const prevFocusedRef = React.useRef<HTMLElement | null>(null);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+
+  const reactId = React.useId();
+  const titleId = `dialog-title${reactId}`;
+  const descId = `dialog-desc${reactId}`;
   const onOpenChangeRef = React.useRef(onOpenChange);
+
+  const closeRef = React.useRef<() => void>(() => {});
+  closeRef.current = () => onOpenChangeRef.current(false);
+
+  useScrollLock(open);
+
   React.useEffect(() => {
     onOpenChangeRef.current = onOpenChange;
   });
 
   React.useEffect(() => {
     if (!open) return;
-    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    prevFocusedRef.current = document.activeElement as HTMLElement | null;
+
+    const entry = { close: () => closeRef.current() };
+    openDialogStack.push(entry);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onOpenChangeRef.current(false);
+
+        const top = openDialogStack[openDialogStack.length - 1];
+        if (top) top.close();
+        else onOpenChangeRef.current(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const content = contentRef.current;
+        if (!content) return;
+        const focusables = Array.from(content.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement,
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          content.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (active === first || !content.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (active === last || !content.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
 
     document.addEventListener('keydown', onKeyDown);
 
+    const focusTimer = setTimeout(() => {
+      const content = contentRef.current;
+      if (!content) return;
+      const firstFocusable = content.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      if (firstFocusable) {
+        firstFocusable.focus();
+      } else {
+        content.focus();
+      }
+    }, 50);
+
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      clearTimeout(focusTimer);
 
+      const idx = openDialogStack.indexOf(entry);
+      if (idx >= 0) openDialogStack.splice(idx, 1);
       try {
-        previouslyFocusedRef.current?.focus?.();
+        prevFocusedRef.current?.focus?.();
       } catch {}
     };
   }, [open]);
@@ -38,54 +120,76 @@ function Dialog({ open, onOpenChange, children }: {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" role="presentation">
       <div
-        className="fixed inset-0 overflow-y-auto"
-        onClick={(e) => { if (e.target === e.currentTarget) onOpenChangeRef.current(false); }}
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+        onClick={() => onOpenChangeRef.current(false)}
+        aria-hidden="true"
+      />
+      <div
+        className={cn('relative w-full animate-scale-in', sizeClasses[size])}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
       >
-        <div className="flex min-h-full items-center justify-center p-4">
-          {children}
-        </div>
+        <DialogContext.Provider value={{ titleId, descId }}>
+          <div ref={contentRef} tabIndex={-1} className="outline-none">
+            {children}
+          </div>
+        </DialogContext.Provider>
       </div>
     </div>
   );
 }
 
-function DialogContent({ className, children, ...props }: React.ComponentProps<"div">) {
+const DialogContext = React.createContext<{ titleId: string; descId: string } | null>(null);
+
+function DialogContent({ className, children, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        "relative w-full max-w-lg rounded-xl border bg-card p-6 shadow-xl",
-        className
+        'relative overflow-hidden rounded-xl border border-hairline bg-popover text-popover-foreground shadow-elevation-4',
+        className,
       )}
       {...props}
     >
       {children}
     </div>
-  )
+  );
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
+  return <div className={cn('flex flex-col space-y-1 p-5 pb-3', className)} {...props} />;
+}
+
+function DialogTitle({ className, ...props }: React.ComponentProps<'h2'>) {
+  const ctx = React.useContext(DialogContext);
   return (
-    <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
-  )
+    <h2
+      id={ctx?.titleId}
+      className={cn('text-base font-semibold leading-tight tracking-tight', className)}
+      {...props}
+    />
+  );
 }
 
-function DialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
+function DialogDescription({ className, ...props }: React.ComponentProps<'p'>) {
+  const ctx = React.useContext(DialogContext);
+  return <p id={ctx?.descId} className={cn('text-xs text-muted-foreground leading-relaxed', className)} {...props} />;
+}
+
+function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return <div className={cn('p-5 pt-0', className)} {...props} />;
+}
+
+function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <h2 className={cn("text-lg font-semibold leading-none tracking-tight", className)} {...props} />
-  )
+    <div
+      className={cn('flex items-center justify-end gap-2 border-t border-hairline p-5 pt-3', className)}
+      {...props}
+    />
+  );
 }
 
-function DialogDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return (
-    <p className={cn("text-sm text-muted-foreground", className)} {...props} />
-  )
-}
-
-export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription }
+export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody, DialogFooter };

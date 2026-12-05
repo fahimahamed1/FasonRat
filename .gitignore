@@ -17,7 +17,21 @@ fason/local.properties
 
 # Data directories
 backend/data/
-backend/drizzle/
+
+# Signing keys — defense-in-depth.
+# The BUNDLED keystore (backend/src/modules/builder/apk-signer/keystore/)
+# is shipped with the repo as the default signing identity, like Android
+# Studio's debug.keystore. It is explicitly allowed below.
+# Other *.pem / *.key files (e.g., in backend/data/ or user-provided) are
+# ignored to prevent accidental commits of private keys.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+!**/node_modules/**/*.pem
+!backend/src/modules/builder/apk-signer/keystore/signing-private.pem
+!backend/src/modules/builder/apk-signer/keystore/signing-cert.pem
 
 # Environment
 .env

@@ -8,7 +8,6 @@ services:
       - fasonrat-data:/app/backend/data
     environment:
       - NODE_ENV=production
-      - FASON_TRUST_PROXY=1
     env_file:
       - path: ../.env
         required: false

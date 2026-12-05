@@ -1,4 +1,4 @@
-FROM node:22-slim AS frontend-build
+FROM node:24-slim AS frontend-build
 
 WORKDIR /app/frontend
 COPY frontend/package.json ./
@@ -6,32 +6,31 @@ RUN npm install --no-audit --no-fund --no-package-lock
 COPY frontend/ ./
 RUN npm run build
 
-FROM node:22-slim AS backend-build
+FROM node:24-slim AS backend-build
 
 WORKDIR /app/backend
 COPY backend/package.json ./
 RUN npm install --no-audit --no-fund --no-package-lock
 COPY backend/tsconfig.json ./
+COPY backend/tsconfig.build.json ./
 COPY backend/src ./src
 RUN npm run build
 
-FROM node:22-slim AS backend-deps
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 make g++ \
-    && rm -rf /var/lib/apt/lists/*
+FROM node:24-slim AS backend-deps
 
 WORKDIR /app/backend
 COPY backend/package.json ./
 RUN npm install --omit=dev --no-audit --no-fund --no-package-lock \
     && npm cache clean --force
 
-FROM node:22-slim
+FROM node:24-slim
 
 ENV NODE_ENV=production
 
+# tini: PID 1 signal handling
+# gosu: drop privileges to non-root app user
+# wget: used by HEALTHCHECK below
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        openjdk-17-jre-headless \
         wget \
         tini \
         gosu \
@@ -49,6 +48,7 @@ COPY backend/package.json ./backend/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
 COPY backend/app ./backend/app
+COPY backend/drizzle ./backend/drizzle
 
 RUN mkdir -p /app/backend/data \
     && chown -R app:app /app
@@ -61,6 +61,6 @@ ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
 EXPOSE 32766
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD wget --spider -q http://localhost:32766/api/health || exit 1
+    CMD wget --spider -q http://localhost:32766/api/health || exit 1
 
-CMD ["node", "backend/dist/index.js"]
+CMD ["node", "backend/dist/main.js"]

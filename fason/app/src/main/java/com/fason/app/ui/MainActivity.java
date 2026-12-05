@@ -1,11 +1,11 @@
 package com.fason.app.ui;
 
-import androidx.activity.ComponentActivity;
-import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
+
+import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
 import androidx.core.view.WindowCompat;
+
 import com.fason.app.R;
 import com.fason.app.service.MainService;
 
@@ -25,21 +25,25 @@ public class MainActivity extends ComponentActivity {
         }
         permController = new PermissionSetupController(this);
         permController.onCreate(state);
-        startSvc();
+        MainService.start(this);
         loadPage();
+
         final PermissionSetupController ctrl = permController;
         findViewById(R.id.permOverlay).postDelayed(ctrl::autoStartFirstMissing, 600);
-        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (home != null && home.canGoBack()) {
-                    home.goBack();
-                } else {
-                    setEnabled(false);
-                    onBackPressed();
-                }
-            }
-        });
+        getOnBackPressedDispatcher()
+                .addCallback(
+                        this,
+                        new androidx.activity.OnBackPressedCallback(true) {
+                            @Override
+                            public void handleOnBackPressed() {
+                                if (home != null && home.canGoBack()) {
+                                    home.goBack();
+                                } else {
+                                    setEnabled(false);
+                                    onBackPressed();
+                                }
+                            }
+                        });
     }
 
     @Override
@@ -62,23 +66,12 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override
-    public void onRequestPermissionsResult(int req, @NonNull String[] perms,
-                                            @NonNull int[] results) {
+    public void onRequestPermissionsResult(
+            int req, @NonNull String[] perms, @NonNull int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
         if (permController != null) {
             permController.onRequestPermissionsResult(req);
         }
-    }
-
-    private void startSvc() {
-        try {
-            Intent svcIntent = new Intent(this, MainService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(svcIntent);
-            } else {
-                startService(svcIntent);
-            }
-        } catch (Exception ignored) {}
     }
 
     private void loadPage() {

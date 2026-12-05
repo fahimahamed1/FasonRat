@@ -1,6 +1,6 @@
 {
   "name": "fasonrat",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "FasonRat - Modern Android Remote Management Suite",
   "private": true,
   "type": "module",
@@ -18,8 +18,8 @@
     "start:backend": "cd backend && npm start",
     "start:frontend": "cd frontend && npm run preview",
     "start": "npm run start:backend",
-    "db:generate": "cd backend && npx drizzle-kit generate",
-    "db:migrate": "cd backend && npx drizzle-kit migrate",
+    "typecheck": "cd backend && npx tsc --noEmit",
+    "lint": "cd backend && npm run lint",
     "db:push": "cd backend && npx drizzle-kit push",
     "db:studio": "cd backend && npx drizzle-kit studio"
   },

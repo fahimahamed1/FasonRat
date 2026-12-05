@@ -1,30 +1,29 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '../..');
-const DATA_DIR = path.resolve(ROOT_DIR, 'data');
-const paths = {
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+
+export const paths = {
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   dbPath: path.join(DATA_DIR, 'fasonrat.db'),
+  migrationsDir: path.join(ROOT_DIR, 'drizzle'),
   factoryDir: path.join(ROOT_DIR, 'app', 'factory'),
   baseApkPath: path.join(ROOT_DIR, 'app', 'factory', 'baseApp', 'Fason.apk'),
-  signerPath: path.join(ROOT_DIR, 'app', 'factory', 'uber-apk-signer.jar'),
+  keystoreDir: path.join(ROOT_DIR, 'src', 'modules', 'builder', 'apk-signer', 'keystore'),
   workDir: path.join(DATA_DIR, 'build', 'work'),
-};
+  builderDir: path.join(DATA_DIR, 'builder'),
+  uploadsDir: path.join(DATA_DIR, 'uploads'),
+  filesDir: path.join(DATA_DIR, 'files'),
+} as const;
 
-function ensureDataDir(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+export function ensureDataDir(): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-function createBuildDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'fason-build-'));
+export function createBuildDir(): string {
+  fs.mkdirSync(paths.workDir, { recursive: true });
+  return fs.mkdtempSync(path.join(paths.workDir, 'build-'));
 }
-
-export { paths, ensureDataDir, createBuildDir };

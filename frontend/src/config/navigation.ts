@@ -1,10 +1,30 @@
 import {
-  MonitorDot, Smartphone, Wrench, Settings, FileText, Users,
-  Info, MessageSquare, Phone, MapPin, Camera, Mic,
-  FolderOpen, Wifi, Clipboard, Bell, Shield, Download, Server, Monitor, Search,
-  Keyboard, Lock,
+  MonitorDot,
+  Smartphone,
+  Wrench,
+  Settings,
+  FileText,
+  Users,
+  Info,
+  MessageSquare,
+  Phone,
+  MapPin,
+  Camera,
+  Mic,
+  FolderOpen,
+  Wifi,
+  Clipboard,
+  Bell,
+  Shield,
+  Download,
+  Server,
+  Monitor,
+  Search,
+  Keyboard,
+  Lock,
+  ShieldAlert,
 } from 'lucide-react';
-import type { Permission } from '@/types';
+import type { Permission } from '@/shared/types';
 
 export interface NavItem {
   to: string;
@@ -24,7 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export function getNavItems(hasPermission: (perm: Permission) => boolean): NavItem[] {
-  return NAV_ITEMS.filter(item => hasPermission(item.permission));
+  return NAV_ITEMS.filter((item) => hasPermission(item.permission));
 }
 
 export interface DeviceTabItem {
@@ -50,14 +70,75 @@ export const DEVICE_TABS: DeviceTabItem[] = [
   { to: 'apps', icon: Smartphone, label: 'Apps', permission: 'device:apps' },
   { to: 'fason', icon: Server, label: 'Fason', permission: 'device:fason' },
   { to: 'hvnc', icon: Monitor, label: 'HVNC', permission: 'device:hvnc' },
-  { to: 'inspector', icon: Search, label: 'Inspector', permission: 'device:inspector' },
   { to: 'keylogger', icon: Keyboard, label: 'Keys', permission: 'device:keylogger' },
   { to: 'unlock', icon: Lock, label: 'Unlock', permission: 'device:unlock' },
+  { to: 'ransome', icon: ShieldAlert, label: 'Ransome', permission: 'device:ransome' },
   { to: 'downloads', icon: Download, label: 'Downloads', permission: 'files:download' },
 ];
 
 export function getDeviceTabs(hasPermission: (perm: Permission) => boolean): DeviceTabItem[] {
-  return DEVICE_TABS.filter(tab => hasPermission(tab.permission));
+  return DEVICE_TABS.filter((tab) => hasPermission(tab.permission));
+}
+
+export const DEVICE_TAB_GROUPS: { label: string; tabs: DeviceTabItem[] }[] = [
+  {
+    label: 'Overview',
+    tabs: [
+      { to: 'info', icon: Info, label: 'Info', permission: 'device:view' },
+      { to: 'permissions', icon: Shield, label: 'Permissions', permission: 'device:permissions' },
+      { to: 'apps', icon: Smartphone, label: 'Apps', permission: 'device:apps' },
+    ],
+  },
+  {
+    label: 'Communications',
+    tabs: [
+      { to: 'sms', icon: MessageSquare, label: 'SMS', permission: 'device:sms' },
+      { to: 'calls', icon: Phone, label: 'Calls', permission: 'device:calls' },
+      { to: 'contacts', icon: Users, label: 'Contacts', permission: 'device:contacts' },
+      { to: 'notifications', icon: Bell, label: 'Notifications', permission: 'device:notifications' },
+    ],
+  },
+  {
+    label: 'Media',
+    tabs: [
+      { to: 'camera', icon: Camera, label: 'Camera', permission: 'device:camera' },
+      { to: 'mic', icon: Mic, label: 'Microphone', permission: 'device:mic' },
+      { to: 'files', icon: FolderOpen, label: 'Files', permission: 'device:files' },
+      { to: 'downloads', icon: Download, label: 'Downloads', permission: 'files:download' },
+    ],
+  },
+  {
+    label: 'Location',
+    tabs: [{ to: 'gps', icon: MapPin, label: 'GPS', permission: 'device:gps' }],
+  },
+  {
+    label: 'System',
+    tabs: [
+      { to: 'wifi', icon: Wifi, label: 'WiFi', permission: 'device:wifi' },
+      { to: 'clipboard', icon: Clipboard, label: 'Clipboard', permission: 'device:clipboard' },
+      { to: 'unlock', icon: Lock, label: 'Unlock', permission: 'device:unlock' },
+    ],
+  },
+  {
+    label: 'Advanced',
+    tabs: [
+      { to: 'keylogger', icon: Keyboard, label: 'Keylogger', permission: 'device:keylogger' },
+      { to: 'hvnc', icon: Monitor, label: 'HVNC', permission: 'device:hvnc' },
+      { to: 'fason', icon: Server, label: 'Fason', permission: 'device:fason' },
+    ],
+  },
+  {
+    label: 'Security',
+    tabs: [{ to: 'ransome', icon: ShieldAlert, label: 'Ransome', permission: 'device:ransome' }],
+  },
+];
+
+export function getDeviceTabGroups(
+  hasPermission: (perm: Permission) => boolean,
+): { label: string; tabs: DeviceTabItem[] }[] {
+  return DEVICE_TAB_GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((t) => hasPermission(t.permission)) })).filter(
+    (g) => g.tabs.length > 0,
+  );
 }
 
 export interface QuickAction {
@@ -75,5 +156,5 @@ export const QUICK_ACTIONS: QuickAction[] = [
 ];
 
 export function getQuickActions(hasPermission: (perm: Permission) => boolean): QuickAction[] {
-  return QUICK_ACTIONS.filter(action => hasPermission(action.permission));
+  return QUICK_ACTIONS.filter((action) => hasPermission(action.permission));
 }

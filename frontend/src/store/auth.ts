@@ -1,8 +1,11 @@
 import { create } from 'zustand';
-import { authApi } from '@/services/api';
-import { disconnectAdminSocket } from '@/services/socket';
-import type { AuthUser, UserRole, Permission } from '@/types';
-import { ALL_PERMISSIONS } from '@/types';
+import { authApi } from '@/models/auth/api';
+import { disconnectAdminSocket } from '@/lib/socket-client';
+import { getErrorMessage } from '@/shared/utils';
+import { clearMediaCache } from '@/hooks/useAuthMedia';
+import { invalidatePageCache, invalidateDataCache } from '@/models/devices/hooks';
+import type { AuthUser, UserRole, Permission } from '@/shared/types';
+import { ALL_PERMISSIONS } from '@/shared/types';
 
 interface AuthState {
   user: AuthUser | null;
@@ -64,9 +67,11 @@ function safeParseUser(): AuthUser | null {
   }
 }
 
+const initialUser = safeParseUser();
+
 export const useAuthStore = create<AuthState>((set, get) => ({
-  user: safeParseUser(),
-  isAuthenticated: !!localStorage.getItem('auth-user'),
+  user: initialUser,
+  isAuthenticated: !!initialUser,
   isLoading: false,
   isChecking: true,
   error: null,
@@ -95,17 +100,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ error: res.data.error || 'Login failed', isLoading: false });
       return false;
     } catch (err: unknown) {
-      const msg = (err as any)?.response?.data?.error || (err instanceof Error ? err.message : 'Login failed');
+      const msg = getErrorMessage(err, 'Login failed');
       set({ error: msg, isLoading: false });
       return false;
     }
   },
 
   logout: async () => {
-    try { await authApi.logout(); } catch {}
+    try {
+      await authApi.logout();
+    } catch {}
     disconnectAdminSocket();
-    localStorage.removeItem('auth-user');
-    localStorage.removeItem('auth-token');
+
+    clearMediaCache();
+    invalidatePageCache();
+    invalidateDataCache();
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (
+          key &&
+          (key.startsWith('fason:') || key.startsWith('fason-') || key === 'auth-user' || key === 'auth-token')
+        ) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) localStorage.removeItem(key);
+    } catch {
+      localStorage.removeItem('auth-user');
+      localStorage.removeItem('auth-token');
+    }
     set({ user: null, isAuthenticated: false, isChecking: false });
   },
 

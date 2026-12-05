@@ -1,16 +1,17 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import * as React from 'react';
+import { cn } from '@/shared/utils';
 
-function Label({ className, ...props }: React.ComponentProps<"label">) {
-  return (
-    <label
-      className={cn(
-        "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
-        className
-      )}
-      {...props}
-    />
-  )
+interface LabelProps extends React.ComponentProps<'label'> {
+  hint?: React.ReactNode;
 }
 
-export { Label }
+function Label({ className, hint, children, ...props }: LabelProps) {
+  return (
+    <label className={cn('flex items-center justify-between text-sm font-medium leading-none', className)} {...props}>
+      <span>{children}</span>
+      {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
+    </label>
+  );
+}
+
+export { Label };

