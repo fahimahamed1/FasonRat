@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import AdmZip from 'adm-zip';
-import { log } from '../../../shared/logger/index.js';
 import { alignApk } from './zip-align.js';
 import { signV1, validateAlias } from './v1-signer.js';
 import {
@@ -58,24 +57,15 @@ export async function signApk(apkPath: string, keystoreDir: string, options: Sig
     throw new Error('apk-signer: at least one signing scheme must be enabled');
   }
   if (opts.v1Alias) validateAlias(opts.v1Alias);
-  log.info(
-    `apk-signer: signing ${apkPath} (v1=${opts.v1Enabled}, v2=${opts.v2Enabled}, v3=${opts.v3Enabled}, v3.1=${opts.v31Enabled})`,
-  );
-
-  log.info('apk-signer: aligning APK (pass 1)');
   alignApk(apkPath);
 
   const keypair = opts.keypair ?? loadBundledKeypair(keystoreDir);
 
   if (opts.v1Enabled) {
-    log.info(`apk-signer: building v1 signature files (alias: ${opts.v1Alias})`);
     const zip = new AdmZip(apkPath);
     signV1(zip, keypair, opts.v1Alias);
     zip.writeZip(apkPath);
-    log.info('apk-signer: aligning APK (pass 2, post-v1)');
     alignApk(apkPath);
-  } else {
-    log.info('apk-signer: v1 signing disabled, skipping META-INF files');
   }
 
   const apkBytes = readFileSync(apkPath);
@@ -95,30 +85,25 @@ export async function signApk(apkPath: string, keystoreDir: string, options: Sig
       throw new Error("apk-signer: lineage's last entry keypair must match the signing keypair");
     }
     encodedLineage = buildLineage(opts.lineage);
-    log.info(`apk-signer: lineage built (${opts.lineage.length} entries, ${encodedLineage.length} bytes)`);
   }
 
   let apkDigest: Buffer | null = null;
   if (opts.v2Enabled || opts.v3Enabled || opts.v31Enabled) {
-    log.info('apk-signer: computing v2/v3/v3.1 digest');
     apkDigest = computeApkDigest(apkBytes, cdOffset, eocdOffset);
 
     if (opts.v3Enabled) {
-      log.info('apk-signer: building v3 signer block' + (encodedLineage ? ' (with lineage)' : ''));
       blockEntries.push({
         id: APK_SIGNATURE_SCHEME_V3_ID,
         value: buildV3SignerBlock(apkDigest, keypair, encodedLineage),
       });
     }
     if (opts.v31Enabled) {
-      log.info('apk-signer: building v3.1 signer block' + (encodedLineage ? ' (with lineage)' : ''));
       blockEntries.push({
         id: APK_SIGNATURE_SCHEME_V31_ID,
         value: buildV31SignerBlock(apkDigest, keypair, encodedLineage),
       });
     }
     if (opts.v2Enabled) {
-      log.info('apk-signer: building v2 signer block');
       blockEntries.push({
         id: APK_SIGNATURE_SCHEME_V2_ID,
         value: buildV2SignerBlock(apkDigest, keypair),
@@ -127,13 +112,10 @@ export async function signApk(apkPath: string, keystoreDir: string, options: Sig
   }
 
   const signingBlock = wrapInSigningBlock(blockEntries);
-  log.info(`apk-signer: signing block size = ${signingBlock.length} bytes (${blockEntries.length} schemes)`);
 
   const signedApk = insertSigningBlock(apkBytes, signingBlock, cdOffset, eocdOffset);
   writeFileSync(apkPath, signedApk);
-  log.info(`apk-signer: signed APK written (${(signedApk.length / 1024 / 1024).toFixed(2)} MB)`);
   verifySignedApk(apkPath, opts);
-  log.info('apk-signer: structural verification passed');
 }
 
 function verifySignedApk(apkPath: string, opts: Required<Omit<SigningOptions, 'keypair' | 'lineage'>>): void {
@@ -155,9 +137,7 @@ function verifySignedApk(apkPath: string, opts: Required<Omit<SigningOptions, 'k
 
   const v2Needed = opts.v2Enabled;
   const v3Needed = opts.v3Enabled || opts.v31Enabled;
-  if (!v2Needed && !v3Needed) {
-    log.info('apk-signer: v1-only signature, skipping block scheme verification');
-  } else {
+  if (v2Needed || v3Needed) {
     const pairIds = new Set<number>();
     let cursor = blockStart + 8;
     const pairsEnd = cdOffset - 24;

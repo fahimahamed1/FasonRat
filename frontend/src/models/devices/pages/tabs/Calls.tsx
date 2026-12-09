@@ -541,7 +541,7 @@ export default function CallsPage() {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2 flex-wrap">
             <SearchInput
               placeholder="Search by number or name..."
               value={search}
@@ -562,7 +562,7 @@ export default function CallsPage() {
               variant="outline"
               size="sm"
               onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
-              className="h-8 text-xs gap-1.5"
+              className="h-8 shrink-0 text-xs gap-1.5"
               data-tooltip={sortDir === 'desc' ? 'Newest first' : 'Oldest first'}
             >
               {sortDir === 'desc' ? (
@@ -685,8 +685,8 @@ export default function CallsPage() {
             </div>
           )}
 
-          <Tabs>
-            <div className="flex flex-wrap items-center gap-2">
+          <Tabs className="overflow-x-auto">
+            <div className="flex items-center gap-2">
               <TabsList variant="pill">
                 {FILTER_OPTIONS.map((opt) => (
                   <TabsTrigger
@@ -707,8 +707,8 @@ export default function CallsPage() {
             </div>
           </Tabs>
 
-          <Tabs>
-            <div className="flex flex-wrap items-center gap-2">
+          <Tabs className="overflow-x-auto">
+            <div className="flex items-center gap-2">
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">Time</span>
               <TabsList variant="pill">
                 {TIME_FILTER_OPTIONS.map((opt) => (

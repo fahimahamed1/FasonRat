@@ -16,19 +16,23 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class UnlockA11y {
     private static final String TAG = "UnlockA11y";
 
-    private static final int TAP_DURATION_MS = 50;
     private static final int DIGIT_DELAY_MS = 150;
     private static final int PIN_SUBMIT_DELAY_MS = 300;
     private static final int ROOT_RETRY_COUNT = 6;
     private static final int ROOT_RETRY_DELAY_MS = 400;
     private static final int PATTERN_GESTURE_BUFFER_MS = 500;
     private static final int POST_UNLOCK_SETTLE_MS = 1000;
+
+    private static final String[] SUBMIT_LABELS = {
+        "enter", "ok", "done", "go", "submit", "unlock", "confirm"
+    };
 
     private final AccessibilityService host;
     private final List<AccessibilityNodeInfo> obtained = new ArrayList<>();
@@ -39,18 +43,19 @@ public final class UnlockA11y {
 
     public boolean attemptUnlock(@Nullable String pin) {
         if (host == null) return false;
-        AccessibilityNodeInfo root = getRootWithRetry();
-        if (root == null) {
+        List<AccessibilityNodeInfo> roots = getRootsWithRetry();
+        if (roots.isEmpty()) {
             Log.w(TAG, "attemptUnlock: no root node");
             return false;
         }
         try {
-
             Map<Character, AccessibilityNodeInfo> digitButtons = new HashMap<>();
-            collectDigitButtons(root, digitButtons);
+            for (AccessibilityNodeInfo root : roots) {
+                collectDigitButtons(root, digitButtons);
+            }
             Log.i(TAG, "Found " + digitButtons.size() + " digit buttons");
             if (digitButtons.size() >= 10 && pin != null && !pin.isEmpty()) {
-                if (clickDigits(pin, digitButtons, root)) {
+                if (clickDigits(pin, digitButtons, roots)) {
                     Log.i(TAG, "PIN digits entered");
                     sleep(POST_UNLOCK_SETTLE_MS);
                     return true;
@@ -58,23 +63,38 @@ public final class UnlockA11y {
                 Log.w(TAG, "PIN digit click failed, cascading");
             }
 
-            AccessibilityNodeInfo pwdField = findPasswordField(root);
-            if (pwdField != null && pin != null && !pin.isEmpty()) {
-                Log.i(TAG, "Found password field");
-                if (setTextField(pin, pwdField, root)) {
-                    sleep(POST_UNLOCK_SETTLE_MS);
-                    return true;
+            if (pin != null && !pin.isEmpty()) {
+                for (AccessibilityNodeInfo root : roots) {
+                    AccessibilityNodeInfo pwdField = findPasswordField(root);
+                    if (pwdField != null) {
+                        Log.i(TAG, "Found password field");
+                        if (setTextField(pin, pwdField, roots)) {
+                            sleep(POST_UNLOCK_SETTLE_MS);
+                            return true;
+                        }
+                        Log.w(TAG, "ACTION_SET_TEXT failed, cascading");
+                    }
                 }
-                Log.w(TAG, "ACTION_SET_TEXT failed, cascading");
             }
 
-            Rect patternBounds = findLargeNonTextInteractiveArea(root);
+            Rect patternBounds = null;
+            AccessibilityNodeInfo patternRoot = null;
+            for (AccessibilityNodeInfo root : roots) {
+                Rect b = findLargeNonTextInteractiveArea(root);
+                if (b != null
+                        && (patternBounds == null
+                                || b.width() * b.height() > patternBounds.width() * patternBounds.height())) {
+                    patternBounds = b;
+                    patternRoot = root;
+                }
+            }
             if (patternBounds != null
+                    && patternRoot != null
                     && isLikelyPatternView(patternBounds)
                     && pin != null
                     && !pin.isEmpty()) {
                 Log.i(TAG, "Pattern lock detected");
-                if (drawPattern(pin, root, patternBounds)) {
+                if (drawPattern(pin, patternRoot, patternBounds)) {
                     sleep(POST_UNLOCK_SETTLE_MS);
                     return true;
                 }
@@ -84,9 +104,11 @@ public final class UnlockA11y {
             return false;
         } finally {
             recycleAll();
-            try {
-                if (root != null) root.recycle();
-            } catch (Exception ignored) {
+            for (AccessibilityNodeInfo root : roots) {
+                try {
+                    root.recycle();
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -94,25 +116,32 @@ public final class UnlockA11y {
     @NonNull
     public String detectLockScreenType() {
         if (host == null) return "unknown";
-        AccessibilityNodeInfo root = getRootWithRetry();
-        if (root == null) return "unknown";
+        List<AccessibilityNodeInfo> roots = getRootsWithRetry();
+        if (roots.isEmpty()) return "unknown";
         try {
             Map<Character, AccessibilityNodeInfo> digitButtons = new HashMap<>();
-            collectDigitButtons(root, digitButtons);
+            for (AccessibilityNodeInfo root : roots) {
+                collectDigitButtons(root, digitButtons);
+            }
             if (digitButtons.size() >= 10) return "pin";
 
-            AccessibilityNodeInfo pwdField = findPasswordField(root);
-            if (pwdField != null) return "password";
+            for (AccessibilityNodeInfo root : roots) {
+                if (findPasswordField(root) != null) return "password";
+            }
 
-            Rect patternBounds = findLargeNonTextInteractiveArea(root);
-            if (patternBounds != null && isLikelyPatternView(patternBounds)) return "pattern";
+            for (AccessibilityNodeInfo root : roots) {
+                Rect b = findLargeNonTextInteractiveArea(root);
+                if (b != null && isLikelyPatternView(b)) return "pattern";
+            }
 
             return "swipe";
         } finally {
             recycleAll();
-            try {
-                if (root != null) root.recycle();
-            } catch (Exception ignored) {
+            for (AccessibilityNodeInfo root : roots) {
+                try {
+                    root.recycle();
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -139,7 +168,7 @@ public final class UnlockA11y {
     private boolean clickDigits(
             @NonNull String pin,
             @NonNull Map<Character, AccessibilityNodeInfo> digitButtons,
-            @NonNull AccessibilityNodeInfo root) {
+            @NonNull List<AccessibilityNodeInfo> roots) {
         int digitsEntered = 0;
         for (int i = 0; i < pin.length(); i++) {
             char c = pin.charAt(i);
@@ -157,7 +186,7 @@ public final class UnlockA11y {
             sleep(DIGIT_DELAY_MS);
         }
         sleep(PIN_SUBMIT_DELAY_MS);
-        AccessibilityNodeInfo submit = findSubmitButtonStructurally(root);
+        AccessibilityNodeInfo submit = findSubmitButton(roots);
         if (submit != null) {
             clickNodeOrParent(submit);
             Log.i(TAG, "Clicked submit button");
@@ -170,7 +199,7 @@ public final class UnlockA11y {
     private boolean setTextField(
             @NonNull String pin,
             @NonNull AccessibilityNodeInfo field,
-            @NonNull AccessibilityNodeInfo root) {
+            @NonNull List<AccessibilityNodeInfo> roots) {
         android.os.Bundle bundle = new android.os.Bundle();
         bundle.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pin);
         if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle)) {
@@ -178,12 +207,11 @@ public final class UnlockA11y {
             return false;
         }
         sleep(PIN_SUBMIT_DELAY_MS);
-        AccessibilityNodeInfo submit = findSubmitButtonStructurally(root);
+        AccessibilityNodeInfo submit = findSubmitButton(roots);
         if (submit != null) {
             clickNodeOrParent(submit);
             Log.i(TAG, "Clicked submit after password set");
         } else {
-
             field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             Log.w(TAG, "No submit found, focused password field");
         }
@@ -194,7 +222,6 @@ public final class UnlockA11y {
             @NonNull String pattern, @NonNull AccessibilityNodeInfo root, @NonNull Rect bounds) {
         if (host == null || pattern == null) return false;
         try {
-
             Map<Integer, float[]> dotCenters = findPatternDots(root);
 
             if (dotCenters.size() < 9) {
@@ -237,9 +264,7 @@ public final class UnlockA11y {
                         @Override
                         public void onCompleted(GestureDescription gestureDescription) {
                             success.set(true);
-                            Log.i(
-                                    TAG,
-                                    "Pattern gesture completed (" + pattern.length() + " nodes)");
+                            Log.i(TAG, "Pattern gesture completed (" + pattern.length() + " nodes)");
                         }
 
                         @Override
@@ -302,9 +327,13 @@ public final class UnlockA11y {
             if (c >= '1' && c <= '9') return c - '0';
         }
         CharSequence desc = node.getContentDescription();
-        if (desc != null && desc.length() == 1) {
-            char c = desc.charAt(0);
-            if (c >= '1' && c <= '9') return c - '0';
+        if (desc != null) {
+            String d = desc.toString().trim().toLowerCase(Locale.ROOT);
+            for (int i = 1; i <= 9; i++) {
+                if (d.equals(String.valueOf(i)) || d.equals("dot " + i) || d.equals("button " + i)) {
+                    return i;
+                }
+            }
         }
         return null;
     }
@@ -331,21 +360,35 @@ public final class UnlockA11y {
     }
 
     @Nullable
-    private AccessibilityNodeInfo findSubmitButtonStructurally(
-            @NonNull AccessibilityNodeInfo root) {
-        List<AccessibilityNodeInfo> candidates = new ArrayList<>();
-        collectClickableLeaves(root, candidates);
+    private AccessibilityNodeInfo findSubmitButton(@NonNull List<AccessibilityNodeInfo> roots) {
+        for (AccessibilityNodeInfo root : roots) {
+            List<AccessibilityNodeInfo> candidates = new ArrayList<>();
+            collectClickableLeaves(root, candidates);
+            for (AccessibilityNodeInfo c : candidates) {
+                String label = getNodeLabel(c);
+                if (label != null && isSubmitLabel(label)) {
+                    AccessibilityNodeInfo copy = AccessibilityNodeInfo.obtain(c);
+                    obtained.add(copy);
+                    Log.d(TAG, "Submit button found by label: " + label);
+                    return copy;
+                }
+            }
+        }
 
         List<AccessibilityNodeInfo> nonDigitCandidates = new ArrayList<>();
-        for (AccessibilityNodeInfo c : candidates) {
-            String label = getNodeLabel(c);
-            boolean isDigit =
-                    label != null
-                            && label.length() == 1
-                            && label.charAt(0) >= '0'
-                            && label.charAt(0) <= '9';
-            if (!isDigit && !isEmergencyNode(c)) {
-                nonDigitCandidates.add(c);
+        for (AccessibilityNodeInfo root : roots) {
+            List<AccessibilityNodeInfo> candidates = new ArrayList<>();
+            collectClickableLeaves(root, candidates);
+            for (AccessibilityNodeInfo c : candidates) {
+                String label = getNodeLabel(c);
+                boolean isDigit =
+                        label != null
+                                && label.length() == 1
+                                && label.charAt(0) >= '0'
+                                && label.charAt(0) <= '9';
+                if (!isDigit && !isEmergencyNode(c)) {
+                    nonDigitCandidates.add(c);
+                }
             }
         }
         if (nonDigitCandidates.isEmpty()) {
@@ -397,6 +440,14 @@ public final class UnlockA11y {
         return null;
     }
 
+    private boolean isSubmitLabel(@NonNull String label) {
+        String l = label.trim().toLowerCase(Locale.ROOT);
+        for (String s : SUBMIT_LABELS) {
+            if (l.equals(s)) return true;
+        }
+        return false;
+    }
+
     private void collectClickableLeaves(
             @Nullable AccessibilityNodeInfo node, @NonNull List<AccessibilityNodeInfo> out) {
         if (node == null) return;
@@ -413,7 +464,6 @@ public final class UnlockA11y {
             }
         }
         if (node.isClickable() && node.isEnabled() && !hasClickableChild) {
-
             AccessibilityNodeInfo copy = AccessibilityNodeInfo.obtain(node);
             out.add(copy);
             obtained.add(copy);
@@ -606,29 +656,42 @@ public final class UnlockA11y {
         }
     }
 
-    @Nullable
-    private AccessibilityNodeInfo getRootWithRetry() {
-        if (host == null) return null;
+    @NonNull
+    private List<AccessibilityNodeInfo> getRootsWithRetry() {
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        if (host == null) return roots;
         for (int attempt = 0; attempt < ROOT_RETRY_COUNT; attempt++) {
+            roots.clear();
             try {
-                AccessibilityNodeInfo root = host.getRootInActiveWindow();
-                if (root != null) return root;
-
+                AccessibilityNodeInfo active = host.getRootInActiveWindow();
+                if (active != null) {
+                    AccessibilityNodeInfo copy = AccessibilityNodeInfo.obtain(active);
+                    roots.add(copy);
+                    obtained.add(copy);
+                }
                 List<AccessibilityWindowInfo> windows = host.getWindows();
                 if (windows != null) {
                     for (AccessibilityWindowInfo w : windows) {
-                        if (w != null) {
-                            root = w.getRoot();
-                            if (root != null) return root;
+                        if (w == null) continue;
+                        AccessibilityNodeInfo root = w.getRoot();
+                        if (root != null) {
+                            AccessibilityNodeInfo copy = AccessibilityNodeInfo.obtain(root);
+                            roots.add(copy);
+                            obtained.add(copy);
+                            try {
+                                root.recycle();
+                            } catch (Exception ignored) {
+                            }
                         }
                     }
                 }
             } catch (Exception ignored) {
             }
+            if (!roots.isEmpty()) return roots;
             Log.d(TAG, "Root retry " + (attempt + 1) + "/" + ROOT_RETRY_COUNT);
             sleep(ROOT_RETRY_DELAY_MS);
         }
-        return null;
+        return roots;
     }
 
     private void recycleAll() {

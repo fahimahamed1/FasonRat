@@ -4,7 +4,7 @@ import { addLog } from '../../../../shared/audit/index.js';
 import { log, errMsg } from '../../../../shared/logger/index.js';
 import { socketService } from '../../socket-service.js';
 import { writeBufferObject, removeObjects } from '../../../storage/index.js';
-import { addClientFile, findFileBySha256 } from '../../../../modules/devices/file-repository.js';
+import { addClientFileSafe, findFileBySha256 } from '../../../../modules/devices/file-repository.js';
 import { getDeviceOwnerId } from '../../../../modules/devices/client-repository.js';
 
 type DeviceUploadKind =
@@ -88,10 +88,11 @@ export async function deviceUpload(
     throw new HttpError(500, 'Failed to store upload');
   }
 
-  const existingFileId = findFileBySha256(deviceId, stored.sha256);
+  const existingFileId = findFileBySha256(deviceId, stored.sha256, dispatch.fileType);
   let fileId: number;
   let deduped = false;
   if (existingFileId != null) {
+    removeObjects([stored.storagePath]);
     fileId = existingFileId;
     deduped = true;
   } else {
@@ -108,7 +109,7 @@ export async function deviceUpload(
       if (d != null) metaExtra.durationMs = d;
       if (w != null) metaExtra.width = w;
       if (h != null) metaExtra.height = h;
-      fileId = addClientFile(
+      fileId = addClientFileSafe(
         deviceId,
         dispatch.fileType,
         fileName,

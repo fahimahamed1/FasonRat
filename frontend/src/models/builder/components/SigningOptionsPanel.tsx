@@ -112,7 +112,7 @@ export function SigningOptionsPanel({ value, onChange, disabled }: SigningOption
           {value.v1Enabled && (
             <div className="space-y-1.5 border-t border-hairline pt-2.5">
               <label htmlFor="v1-alias" className="text-xs font-medium text-muted-foreground">
-                v1 alias (JAR signature name)
+                v1 alias (JAR)
               </label>
               <Input
                 id="v1-alias"
@@ -125,9 +125,6 @@ export function SigningOptionsPanel({ value, onChange, disabled }: SigningOption
                 className="font-mono text-xs h-8"
                 placeholder="Alias"
               />
-              <p className="text-[11px] text-muted-foreground">
-                Only matters with v1 on, the default is fine for most installs.
-              </p>
             </div>
           )}
         </div>

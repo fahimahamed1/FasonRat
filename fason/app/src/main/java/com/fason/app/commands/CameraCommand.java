@@ -39,6 +39,7 @@ public final class CameraCommand implements Command {
             case "stream_start" -> streamStart(req, link);
             case "stream_stop" -> streamStop(req, link);
             case "switch_camera" -> switchCamera(req, link);
+            case "request_keyframe" -> requestKeyframe(req, link);
             case "torch" -> torch(req, link);
             case "zoom" -> zoom(req, link);
             default -> Replies.bad(link, req, "Unknown action: " + req.action);
@@ -72,10 +73,10 @@ public final class CameraCommand implements Command {
             merged.put("lastFrameAgoMs", health.optLong("lastFrameAgoMs"));
         if (health.has("backpressured"))
             merged.put("backpressured", health.optBoolean("backpressured"));
-        if (health.has("effectiveIntervalMs"))
-            merged.put("effectiveIntervalMs", health.optLong("effectiveIntervalMs"));
-        if (health.has("effectiveQuality"))
-            merged.put("effectiveQuality", health.optInt("effectiveQuality"));
+        if (health.has("effectiveBitrateKbps"))
+            merged.put("effectiveBitrateKbps", health.optInt("effectiveBitrateKbps"));
+        if (health.has("effectiveFps")) merged.put("effectiveFps", health.optInt("effectiveFps"));
+        if (health.has("codec")) merged.put("codec", health.optString("codec"));
         Replies.ok(link, req, merged);
     }
 
@@ -218,11 +219,11 @@ public final class CameraCommand implements Command {
     private void streamStart(Envelope req, Link link) {
         if (Replies.denied(link, req, Manifest.permission.CAMERA)) return;
         int camId = req.data.optInt("camera", 0);
-        int quality = req.data.optInt("quality", 60);
-        int intervalMs = req.data.optInt("intervalMs", 500);
         int width = req.data.optInt("width", 640);
         int height = req.data.optInt("height", 480);
-        beginStream(req, link, camId, quality, intervalMs, width, height);
+        int fps = req.data.optInt("fps", 15);
+        int bitrateKbps = req.data.optInt("bitrateKbps", 800);
+        beginStream(req, link, camId, width, height, fps, bitrateKbps);
     }
 
     private void switchCamera(Envelope req, Link link) {
@@ -232,22 +233,22 @@ public final class CameraCommand implements Command {
             return;
         }
         int camId = req.data.optInt("camera", 0);
-        int quality = req.data.optInt("quality", 60);
-        int intervalMs = req.data.optInt("intervalMs", 500);
         int width = req.data.optInt("width", 640);
         int height = req.data.optInt("height", 480);
+        int fps = req.data.optInt("fps", 15);
+        int bitrateKbps = req.data.optInt("bitrateKbps", 800);
         Engines.get().camera().stopStream();
-        beginStream(req, link, camId, quality, intervalMs, width, height);
+        beginStream(req, link, camId, width, height, fps, bitrateKbps);
     }
 
     private void beginStream(
             Envelope req,
             Link link,
             int camId,
-            int quality,
-            int intervalMs,
             int width,
-            int height) {
+            int height,
+            int fps,
+            int bitrateKbps) {
         LiveStream previous = activeStream.getAndSet(null);
         if (previous != null) previous.stop();
         LiveStream stream =
@@ -258,30 +259,33 @@ public final class CameraCommand implements Command {
                             Engines.get().camera().stopStream();
                         },
                         bp -> {
-                            Engines.get().camera().setBackpressured(bp);
-                        });
+                            Engines.get().camera().onStreamBackpressure(bp);
+                        },
+                        () -> Engines.get().camera().requestSyncFrame());
         activeStream.set(stream);
         Engines.get()
                 .camera()
                 .startStream(
                         camId,
-                        quality,
-                        intervalMs,
                         width,
                         height,
+                        fps,
+                        bitrateKbps,
                         new CameraEngine.StreamCallback() {
                             @Override
-                            public void onStatus(String status, int cameraId, int rotation) {
+                            public void onStatus(
+                                    String status, int cameraId, int rotation, int w, int h) {
                                 JSONObject data = new JSONObject();
                                 try {
                                     data.put("streaming", true);
                                     data.put("camera", cameraId);
                                     data.put("transferId", stream.streamId());
-                                    data.put("mimeType", "image/jpeg");
-                                    data.put("intervalMs", Math.max(intervalMs, 100));
-                                    data.put("width", width);
-                                    data.put("height", height);
+                                    data.put("codec", "h264");
+                                    data.put("width", w);
+                                    data.put("height", h);
                                     data.put("rotation", rotation);
+                                    data.put("fps", fps);
+                                    data.put("bitrateKbps", bitrateKbps);
                                     data.put("torch", false);
                                     data.put("zoom", 1.0);
                                 } catch (Exception ignored) {
@@ -290,8 +294,8 @@ public final class CameraCommand implements Command {
                             }
 
                             @Override
-                            public void onFrame(byte[] jpeg, int cameraId) {
-                                stream.send(jpeg);
+                            public void onFrame(byte[] avcc, int cameraId, boolean keyframe) {
+                                stream.send(avcc, keyframe);
                             }
 
                             @Override
@@ -301,6 +305,17 @@ public final class CameraCommand implements Command {
                                 Replies.fail(link, req, "STREAM_FAILED", message);
                             }
                         });
+    }
+
+    private void requestKeyframe(Envelope req, Link link) throws Exception {
+        if (!Engines.get().camera().isStreaming()) {
+            Replies.bad(link, req, "Not streaming");
+            return;
+        }
+        Engines.get().camera().requestSyncFrame();
+        JSONObject data = new JSONObject();
+        data.put("requested", true);
+        Replies.ok(link, req, data);
     }
 
     private void streamStop(Envelope req, Link link) throws Exception {

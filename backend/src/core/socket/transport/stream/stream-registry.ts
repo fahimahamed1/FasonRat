@@ -204,6 +204,7 @@ export class StreamRegistry {
       });
     }
     if (flags & FLAG_END) {
+      if (!(flags & FLAG_DATA)) this.notifyPanelStreamEnd(session);
       this.retire(deviceId, streamId);
       this.sessions.delete(StreamRegistry.key(connId, streamId));
       transportMetrics.bump('streamsEnded');

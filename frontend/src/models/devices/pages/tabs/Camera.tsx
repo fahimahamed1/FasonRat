@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Slider } from '@/components/ui/slider';
+import JMuxer from 'jmuxer';
 import {
   Camera as CameraIcon,
   Image as ImageIcon,
@@ -72,8 +73,10 @@ interface CameraPayload {
   size?: number;
   sha256?: string;
   cameraId?: number;
+  codec?: string;
+  fps?: number;
+  bitrateKbps?: number;
   mimeType?: string;
-  intervalMs?: number;
   error?: string;
   rotation?: number;
   torch?: boolean;
@@ -116,17 +119,55 @@ const STREAM_RESOLUTIONS = [
 ];
 
 const STREAM_FPS = [
-  { value: 1, label: '1 FPS', intervalMs: 1000 },
-  { value: 2, label: '2 FPS', intervalMs: 500 },
-  { value: 5, label: '5 FPS', intervalMs: 200 },
-  { value: 10, label: '10 FPS', intervalMs: 100 },
+  { value: 10, label: '10 FPS' },
+  { value: 15, label: '15 FPS' },
+  { value: 24, label: '24 FPS' },
+  { value: 30, label: '30 FPS' },
 ];
 
-const STREAM_JPEG_OPTIONS = [
-  { value: 'low', label: 'Low', quality: 40 },
-  { value: 'medium', label: 'Medium', quality: 60 },
-  { value: 'high', label: 'High', quality: 80 },
+const STREAM_QUALITY_OPTIONS = [
+  { value: 'low', label: 'Low', factor: 0.6 },
+  { value: 'standard', label: 'Standard', factor: 1 },
+  { value: 'high', label: 'High', factor: 1.6 },
 ];
+
+function computeBitrateKbps(width: number, height: number, fps: number, factor: number): number {
+  const base = Math.round((width * height * fps * 0.07) / 1000);
+  return Math.max(120, Math.min(Math.round(base * factor), 6000));
+}
+
+const START_CODE = new Uint8Array([0, 0, 0, 1]);
+
+const WIRE_FLAG_KEYFRAME = 0x08;
+
+interface PendingFrame {
+  data: Uint8Array;
+  isKey: boolean;
+}
+
+function avccToAnnexB(data: Uint8Array): Uint8Array | null {
+  let totalSize = 0;
+  const nals: Uint8Array[] = [];
+  let offset = 0;
+  while (offset + 5 <= data.length) {
+    const nalLen = (data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3];
+    if (nalLen <= 0 || offset + 4 + nalLen > data.length) break;
+    const nal = data.subarray(offset + 4, offset + 4 + nalLen);
+    nals.push(nal);
+    totalSize += 4 + nal.length;
+    offset += 4 + nalLen;
+  }
+  if (nals.length === 0) return null;
+  const out = new Uint8Array(totalSize);
+  let pos = 0;
+  for (const nal of nals) {
+    out.set(START_CODE, pos);
+    pos += 4;
+    out.set(nal, pos);
+    pos += nal.length;
+  }
+  return out;
+}
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest' },
@@ -157,14 +198,16 @@ export default function CameraPage() {
   const [recordDuration, setRecordDuration] = useState(0);
 
   const [streamCamId, setStreamCamId] = useState(0);
-  const [streamResolution, setStreamResolution] = useState('240p');
-  const [streamFps, setStreamFps] = useState(5);
-  const [streamJpeg, setStreamJpeg] = useState('low');
+  const [streamResolution, setStreamResolution] = useState('480p');
+  const [streamFps, setStreamFps] = useState(15);
+  const [streamQuality, setStreamQuality] = useState('standard');
   const [streaming, setStreaming] = useState(false);
   const [torch, setTorch] = useState(false);
   const [zoom, setZoom] = useState(1.0);
   const [streamRotation, setStreamRotation] = useState(0);
+  const [streamDims, setStreamDims] = useState<{ w: number; h: number } | null>(null);
   const [activeTransferId, setActiveTransferId] = useState<number | null>(null);
+  const [mseReady, setMseReady] = useState(false);
 
   const [accessoryError, setAccessoryError] = useState<string | null>(null);
   const [fatalError, setFatalError] = useState<string | null>(null);
@@ -181,9 +224,8 @@ export default function CameraPage() {
   const [visiblePhotoCount, setVisiblePhotoCount] = useState(CAMERA_PAGE_SIZE);
   const [visibleVideoCount, setVisibleVideoCount] = useState(CAMERA_PAGE_SIZE);
 
-  const streamCanvasRef = useRef<HTMLCanvasElement>(null);
+  const streamVideoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const frameDimsRef = useRef<{ w: number; h: number } | null>(null);
   const recordingRef = useRef(false);
   const streamingRef = useRef(false);
   const capturingRef = useRef(false);
@@ -193,7 +235,14 @@ export default function CameraPage() {
   const processingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const zoomDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const decodingRef = useRef(false);
+  const jmuxerRef = useRef<JMuxer | null>(null);
+  const pendingFramesRef = useRef<PendingFrame[]>([]);
+  const skipUntilKeyRef = useRef(true);
+  const mseReadyRef = useRef(false);
+  const lastKeyReqRef = useRef(0);
+  const currentGenerationRef = useRef(0);
+  const streamDimsRef = useRef<{ w: number; h: number } | null>(null);
+  const activeFpsRef = useRef(15);
 
   const rotationRef = useRef(0);
   const mirrorRef = useRef(false);
@@ -217,9 +266,87 @@ export default function CameraPage() {
   useEffect(() => {
     activeTransferIdRef.current = activeTransferId;
   }, [activeTransferId]);
+  useEffect(() => {
+    streamDimsRef.current = streamDims;
+  }, [streamDims]);
+  useEffect(() => {
+    mseReadyRef.current = mseReady;
+  }, [mseReady]);
 
   const streamHealth = useStreamHealth(streaming);
   const { reset: resetStreamHealth, registerFrame: registerStreamFrame } = streamHealth;
+
+  const teardownPlayer = useCallback(() => {
+    if (jmuxerRef.current) {
+      try {
+        jmuxerRef.current.destroy();
+      } catch {}
+      jmuxerRef.current = null;
+    }
+    skipUntilKeyRef.current = true;
+    mseReadyRef.current = false;
+    setMseReady(false);
+    pendingFramesRef.current = [];
+    currentGenerationRef.current = 0;
+  }, []);
+
+  const initPlayer = useCallback(() => {
+    if (jmuxerRef.current) return;
+    const v = streamVideoRef.current;
+    if (!v) return;
+    if (!JMuxer.isSupported('video/mp4; codecs="avc1.42e01e"')) {
+      setFatalError('H.264 MSE not supported in this browser');
+      return;
+    }
+    skipUntilKeyRef.current = true;
+    jmuxerRef.current = new JMuxer({
+      node: v,
+      mode: 'video',
+      flushingTime: 0,
+      clearBuffer: true,
+      fps: activeFpsRef.current,
+      onReady: () => {
+        mseReadyRef.current = true;
+        setMseReady(true);
+        const jm = jmuxerRef.current;
+        const pending = pendingFramesRef.current;
+        pendingFramesRef.current = [];
+        let sawKey = false;
+        if (jm && pending.length > 0) {
+          for (const frame of pending) {
+            if (frame.isKey) sawKey = true;
+            if (!sawKey) continue;
+            const ab = avccToAnnexB(frame.data);
+            if (!ab) continue;
+            try {
+              jm.feed({ video: ab, isKeyFrame: frame.isKey });
+            } catch {}
+          }
+        }
+        skipUntilKeyRef.current = !sawKey;
+        if (!sawKey) requestKeyframeRef.current();
+      },
+      onError: () => {
+        skipUntilKeyRef.current = true;
+        requestKeyframeRef.current();
+      },
+    });
+  }, []);
+
+  const requestKeyframe = useCallback(() => {
+    if (!streamingRef.current) return;
+    const now = Date.now();
+    if (now - lastKeyReqRef.current < 800) return;
+    lastKeyReqRef.current = now;
+    sendRef.current?.('camera', 'request_keyframe').catch(() => {});
+  }, []);
+
+  const sendRef = useRef<((type: string, action: string, data?: Record<string, unknown>) => Promise<string>) | null>(null);
+
+  const requestKeyframeRef = useRef(requestKeyframe);
+  useEffect(() => {
+    requestKeyframeRef.current = requestKeyframe;
+  }, [requestKeyframe]);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const { data, loading, error, refresh, lastUpdated, send, commandStatus, commandSummary } = useDeviceData<
@@ -259,6 +386,7 @@ export default function CameraPage() {
       'stream_stop',
       'switch_camera',
       'stream_error',
+      'request_keyframe',
       'torch',
       'zoom',
     ]),
@@ -307,27 +435,47 @@ export default function CameraPage() {
     },
   });
 
+  sendRef.current = send;
+
   useEffect(() => {
     const unsub = onTypedEvent('client:camera', (cid: string, p: CameraPayload) => {
       if (cid !== clientId) return;
-      if (p.action === 'stream_start') {
+      if (p.action === 'stream_start' || p.action === 'switch_camera') {
         setStreaming(true);
         setSwitching(false);
         setHasFirstFrame(false);
         hasFirstFrameRef.current = false;
+        teardownPlayer();
+        initPlayer();
         if (typeof p.rotation === 'number') setStreamRotation(p.rotation);
         if (typeof p.cameraId === 'number') setStreamCamId(p.cameraId);
         if (typeof p.transferId === 'number') setActiveTransferId(p.transferId);
+        if (typeof p.width === 'number' && typeof p.height === 'number') {
+          setStreamDims({ w: p.width, h: p.height });
+        }
+        if (typeof p.fps === 'number' && p.fps > 0) {
+          activeFpsRef.current = p.fps;
+          setStreamFps(p.fps);
+        }
+        if (typeof p.bitrateKbps === 'number') {
+          const res = STREAM_RESOLUTIONS.find(
+            (r) => p.width === r.width && p.height === r.height,
+          );
+          const matchedQuality = STREAM_QUALITY_OPTIONS.find((q) => {
+            if (!res || typeof p.fps !== 'number' || p.fps <= 0) return false;
+            return computeBitrateKbps(res.width, res.height, p.fps!, q.factor) === p.bitrateKbps;
+          });
+          if (matchedQuality) setStreamQuality(matchedQuality.value);
+        }
         if (typeof p.torch === 'boolean') setTorch(p.torch);
         if (typeof p.zoom === 'number') setZoom(p.zoom);
-        if (typeof p.intervalMs === 'number' && p.intervalMs > 0) {
-          const matched = STREAM_FPS.find((f) => f.intervalMs === p.intervalMs);
-          if (matched) setStreamFps(matched.value);
-        }
         setFatalError(null);
       } else if (p.action === 'stream_stop') {
         setStreaming(false);
         setActiveTransferId(null);
+        setStreamDims(null);
+        setMseReady(false);
+        teardownPlayer();
         setHasFirstFrame(false);
         hasFirstFrameRef.current = false;
       } else if (p.action === 'record_start') {
@@ -399,7 +547,7 @@ export default function CameraPage() {
       }
     });
     return unsub;
-  }, [clientId]);
+  }, [clientId, initPlayer, teardownPlayer]);
 
   useEffect(() => {
     const unsub = onTypedEvent(
@@ -426,6 +574,9 @@ export default function CameraPage() {
         setUploadProgress(null);
         setActiveTransferId(null);
         setTorch(false);
+        setStreamDims(null);
+        setMseReady(false);
+        teardownPlayer();
         setHasFirstFrame(false);
         hasFirstFrameRef.current = false;
         setFatalError('Device disconnected');
@@ -441,7 +592,7 @@ export default function CameraPage() {
       clientId,
     );
     return unsub;
-  }, [clientId]);
+  }, [clientId, teardownPlayer]);
 
   useEffect(() => {
     if (recording) {
@@ -583,25 +734,28 @@ export default function CameraPage() {
     setTorch(false);
     setZoom(1.0);
     setStreamRotation(0);
+    setStreamDims(null);
     setHasFirstFrame(false);
     hasFirstFrameRef.current = false;
     resetStreamHealth();
-    frameDimsRef.current = null;
+    teardownPlayer();
     const res = STREAM_RESOLUTIONS.find((r) => r.value === streamResolution)!;
-    const fps = STREAM_FPS.find((f) => f.value === streamFps)!;
-    const jpeg = STREAM_JPEG_OPTIONS.find((j) => j.value === streamJpeg)!;
+    const quality = STREAM_QUALITY_OPTIONS.find((q) => q.value === streamQuality) ?? STREAM_QUALITY_OPTIONS[1];
+    const fps = streamFps;
+    const bitrateKbps = computeBitrateKbps(res.width, res.height, fps, quality.factor);
+    activeFpsRef.current = fps;
     try {
       await send('camera', 'stream_start', {
         camera: streamCamId,
-        quality: jpeg.quality,
-        intervalMs: fps.intervalMs,
         width: res.width,
         height: res.height,
+        fps,
+        bitrateKbps,
       });
     } catch {
       setFatalError('Stream failed');
     }
-  }, [send, streamCamId, streamResolution, streamFps, streamJpeg, resetStreamHealth]);
+  }, [send, streamCamId, streamResolution, streamFps, streamQuality, resetStreamHealth, teardownPlayer]);
 
   const stopStream = useCallback(async () => {
     try {
@@ -610,11 +764,13 @@ export default function CameraPage() {
     setStreaming(false);
     setActiveTransferId(null);
     setTorch(false);
-    frameDimsRef.current = null;
+    setStreamDims(null);
+    setMseReady(false);
+    teardownPlayer();
     setHasFirstFrame(false);
     hasFirstFrameRef.current = false;
     resetStreamHealth();
-  }, [send, resetStreamHealth]);
+  }, [send, resetStreamHealth, teardownPlayer]);
 
   const toggleTorch = useCallback(async () => {
     const next = !torch;
@@ -641,57 +797,45 @@ export default function CameraPage() {
   const switchCamera = useCallback(async () => {
     const other = streamCamId === 0 ? 1 : 0;
     const res = STREAM_RESOLUTIONS.find((r) => r.value === streamResolution)!;
-    const fps = STREAM_FPS.find((f) => f.value === streamFps)!;
-    const jpeg = STREAM_JPEG_OPTIONS.find((j) => j.value === streamJpeg)!;
+    const quality = STREAM_QUALITY_OPTIONS.find((q) => q.value === streamQuality) ?? STREAM_QUALITY_OPTIONS[1];
+    const fps = streamFps;
+    const bitrateKbps = computeBitrateKbps(res.width, res.height, fps, quality.factor);
     setSwitching(true);
 
     try {
       await send('camera', 'switch_camera', {
         camera: other,
-        quality: jpeg.quality,
-        intervalMs: fps.intervalMs,
         width: res.width,
         height: res.height,
+        fps,
+        bitrateKbps,
       });
     } catch (err: unknown) {
       setSwitching(false);
       setFatalError(err instanceof Error ? err.message : 'Failed to switch camera');
     }
-  }, [send, streamCamId, streamResolution, streamFps, streamJpeg]);
+  }, [send, streamCamId, streamResolution, streamFps, streamQuality]);
 
   const takeSnapshot = useCallback(async () => {
     if (!streamingRef.current || !hasFirstFrameRef.current) return;
-    const canvas = streamCanvasRef.current;
-    if (!canvas) return;
-    const wasMirrored = mirrorRef.current;
-    if (wasMirrored) {
-      const tmp = document.createElement('canvas');
-      tmp.width = canvas.width;
-      tmp.height = canvas.height;
-      const tctx = tmp.getContext('2d');
-      if (tctx) {
-        tctx.translate(tmp.width, 0);
-        tctx.scale(-1, 1);
-        tctx.drawImage(canvas, 0, 0);
-        const jpegQualityMirror = (STREAM_JPEG_OPTIONS.find((j) => j.value === streamJpeg)?.quality ?? 85) / 100;
-        tmp.toBlob(
-          async (blob) => {
-            if (!blob) return;
-            try {
-              await filesApi.snapshot(clientId, blob);
-              await refresh();
-            } catch (err: unknown) {
-              setFatalError(err instanceof Error ? err.message : 'Snapshot save failed');
-            }
-          },
-          'image/jpeg',
-          jpegQualityMirror,
-        );
-        return;
-      }
-    }
-
-    const jpegQuality = (STREAM_JPEG_OPTIONS.find((j) => j.value === streamJpeg)?.quality ?? 85) / 100;
+    const v = streamVideoRef.current;
+    if (!v || !v.videoWidth || !v.videoHeight) return;
+    const rot = ((rotationRef.current % 360) + 360) % 360;
+    const swap = rot === 90 || rot === 270;
+    const w = swap ? v.videoHeight : v.videoWidth;
+    const h = swap ? v.videoWidth : v.videoHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    if (mirrorRef.current) ctx.scale(-1, 1);
+    ctx.rotate((rot * Math.PI) / 180);
+    ctx.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
+    ctx.restore();
+    const quality = (STREAM_QUALITY_OPTIONS.find((q) => q.value === streamQuality)?.factor ?? 1) * 0.6 + 0.4;
     canvas.toBlob(
       async (blob) => {
         if (!blob) return;
@@ -703,9 +847,9 @@ export default function CameraPage() {
         }
       },
       'image/jpeg',
-      jpegQuality,
+      Math.min(0.95, Math.max(0.5, quality)),
     );
-  }, [clientId, refresh, streamJpeg]);
+  }, [clientId, refresh, streamQuality]);
 
   const toggleFullscreen = useCallback(() => {
     const el = containerRef.current;
@@ -726,100 +870,70 @@ export default function CameraPage() {
     };
     const unsub = onBinaryEvent(
       'client:camera_stream',
-      async (cid, _meta, binary) => {
+      (cid, _meta, binary) => {
         if (cid !== clientId) return;
-        if (decodingRef.current) return;
-        const canvas = streamCanvasRef.current;
-        if (!canvas) return;
-        decodingRef.current = true;
+        const data = new Uint8Array(binary);
+        if (data.length === 0) return;
+
+        const wireFlags = Number(_meta.flags ?? 0);
+        const isKey = (wireFlags & WIRE_FLAG_KEYFRAME) !== 0;
+
+        const frameGen = Number(_meta.generation ?? 0);
+        if (frameGen > 0 && currentGenerationRef.current > 0 && frameGen !== currentGenerationRef.current) {
+          currentGenerationRef.current = frameGen;
+          teardownPlayer();
+          initPlayer();
+        } else if (frameGen > 0) {
+          currentGenerationRef.current = frameGen;
+        }
+
+        const jm = jmuxerRef.current;
+
+        if (!jm || !mseReadyRef.current) {
+          if (isKey) {
+            pendingFramesRef.current = [{ data, isKey }];
+          } else if (pendingFramesRef.current.length > 0 && pendingFramesRef.current.length < 3) {
+            pendingFramesRef.current.push({ data, isKey });
+          }
+          return;
+        }
+
+        if (skipUntilKeyRef.current) {
+          if (!isKey) return;
+          skipUntilKeyRef.current = false;
+        }
+        const annexB = avccToAnnexB(data);
+        if (!annexB) return;
         try {
-          const blob = new Blob([binary], { type: 'image/jpeg' });
-          let bitmap: ImageBitmap | null = null;
-          try {
-            bitmap = await createImageBitmap(blob);
-          } catch {
-            bitmap = null;
-          }
-          if (!bitmap) {
-            const url = URL.createObjectURL(blob);
-            const img = new Image();
-            try {
-              await new Promise<void>((resolve, reject) => {
-                img.onload = () => resolve();
-                img.onerror = () => reject(new Error('decode failed'));
-                img.src = url;
-              });
-              const dpr = Math.min(window.devicePixelRatio || 1, 2);
-              const w = img.naturalWidth;
-              const h = img.naturalHeight;
-              const rot = ((rotationRef.current % 360) + 360) % 360;
-              const swap = rot === 90 || rot === 270;
-              const cw = swap ? h : w;
-              const ch = swap ? w : h;
-              const dims = frameDimsRef.current;
-              if (!dims || dims.w !== cw || dims.h !== ch) {
-                canvas.width = cw * dpr;
-                canvas.height = ch * dpr;
-                canvas.style.width = `${cw}px`;
-                canvas.style.height = `${ch}px`;
-                frameDimsRef.current = { w: cw, h: ch };
-              }
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.save();
-                ctx.scale(dpr, dpr);
-                ctx.translate(canvas.width / (2 * dpr), canvas.height / (2 * dpr));
-                ctx.rotate((rot * Math.PI) / 180);
-                if (mirrorRef.current) ctx.scale(-1, 1);
-                ctx.drawImage(img, -w / 2, -h / 2);
-                ctx.restore();
-              }
-            } finally {
-              URL.revokeObjectURL(url);
-            }
-          } else {
-            try {
-              const rot = ((rotationRef.current % 360) + 360) % 360;
-              const swap = rot === 90 || rot === 270;
-              const w = swap ? bitmap.height : bitmap.width;
-              const h = swap ? bitmap.width : bitmap.height;
-              const dpr = Math.min(window.devicePixelRatio || 1, 2);
-              const dims = frameDimsRef.current;
-              if (!dims || dims.w !== w || dims.h !== h) {
-                canvas.width = w * dpr;
-                canvas.height = h * dpr;
-                canvas.style.width = `${w}px`;
-                canvas.style.height = `${h}px`;
-                frameDimsRef.current = { w, h };
-              }
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.save();
-                ctx.scale(dpr, dpr);
-                ctx.translate(w / 2, h / 2);
-                ctx.rotate((rot * Math.PI) / 180);
-                if (mirrorRef.current) ctx.scale(-1, 1);
-                ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
-                ctx.restore();
-              }
-            } finally {
-              bitmap.close();
-            }
-          }
-          registerStreamFrame(binary.byteLength);
-          if (!hasFirstFrameRef.current) {
-            hasFirstFrameRef.current = true;
-            setHasFirstFrame(true);
-          }
+          jm.feed({ video: annexB, isKeyFrame: isKey });
         } catch {
-        } finally {
-          decodingRef.current = false;
+          return;
+        }
+        registerStreamFrame(binary.byteLength);
+        if (!hasFirstFrameRef.current) {
+          hasFirstFrameRef.current = true;
+          setHasFirstFrame(true);
+        }
+        const v = streamVideoRef.current;
+        if (v && v.buffered.length > 0) {
+          const end = v.buffered.end(v.buffered.length - 1);
+          if (end - v.currentTime > 0.6) {
+            try {
+              v.currentTime = end - 0.1;
+            } catch {}
+          }
         }
       },
       predicate,
     );
     return unsub;
-  }, [streaming, clientId, registerStreamFrame]);
+  }, [streaming, clientId, registerStreamFrame, initPlayer, teardownPlayer]);
+
+  useEffect(() => {
+    if (streaming && !jmuxerRef.current) {
+      initPlayer();
+    }
+  }, [streaming, initPlayer]);
 
   useEffect(() => {
     const fireKeepalive = (type: string, action: string) => {
@@ -860,8 +974,9 @@ export default function CameraPage() {
       if (recordTimerRef.current) clearInterval(recordTimerRef.current);
       if (recordHeartbeatRef.current) clearInterval(recordHeartbeatRef.current);
       if (streamHeartbeatRef.current) clearInterval(streamHeartbeatRef.current);
+      teardownPlayer();
     };
-  }, [clientId, send]);
+  }, [clientId, send, teardownPlayer]);
 
   useEffect(() => {
     setRecording(false);
@@ -873,19 +988,21 @@ export default function CameraPage() {
     setFatalError(null);
     setAccessoryError(null);
     setActiveTransferId(null);
+    setStreamDims(null);
+    setMseReady(false);
     setHasFirstFrame(false);
     hasFirstFrameRef.current = false;
     recordingRef.current = false;
     streamingRef.current = false;
     capturingRef.current = false;
-    decodingRef.current = false;
     setRecordDuration(0);
     setSelectedPhotos(new Set());
     setSelectedVideos(new Set());
+    teardownPlayer();
 
     setVisiblePhotoCount(CAMERA_PAGE_SIZE);
     setVisibleVideoCount(CAMERA_PAGE_SIZE);
-  }, [clientId]);
+  }, [clientId, teardownPlayer]);
 
   const deletePhoto = useCallback(
     async (fileId: number) => {
@@ -1006,13 +1123,16 @@ export default function CameraPage() {
   const camOptions = cameras.map((c) => ({ value: c.id, label: c.name || `Camera ${c.id}` }));
   const currentCam = cameras.find((c) => c.id === streamCamId);
   const combinedError = fatalError || (error ? error : null);
+  const rotated = streamRotation === 90 || streamRotation === 270;
+  const mirror = streamCamId === 1;
+  const displayDims = streamDims ? (rotated ? { w: streamDims.h, h: streamDims.w } : streamDims) : null;
 
   const effectiveHealth: StreamHealth = streaming
     ? {
         ...streamHealth,
         backpressured: status?.backpressured,
-        effectiveIntervalMs: status?.effectiveIntervalMs,
-        effectiveQuality: status?.effectiveQuality,
+        effectiveBitrateKbps: status?.effectiveBitrateKbps,
+        effectiveFps: status?.effectiveFps,
       }
     : { fps: 0, bandwidthKBps: 0, lastFrameAgoMs: 0, totalFrames: 0, quality: 'stale' };
 
@@ -1213,12 +1333,12 @@ export default function CameraPage() {
                       className="h-8 text-xs"
                     />
                   </Field>
-                  <Field label="JPEG Quality">
+                  <Field label="Quality">
                     <Select
-                      value={streamJpeg}
-                      onChange={(e) => setStreamJpeg(e.target.value)}
+                      value={streamQuality}
+                      onChange={(e) => setStreamQuality(e.target.value)}
                       disabled={busy || !online}
-                      options={STREAM_JPEG_OPTIONS.map((j) => ({ value: j.value, label: j.label }))}
+                      options={STREAM_QUALITY_OPTIONS.map((q) => ({ value: q.value, label: q.label }))}
                       className="h-8 text-xs"
                     />
                   </Field>
@@ -1234,18 +1354,35 @@ export default function CameraPage() {
                 <div
                   ref={containerRef}
                   className="relative isolate rounded-lg overflow-hidden bg-black flex items-center justify-center border border-hairline"
-                  style={{ minHeight: '300px', maxHeight: '500px' }}
+                  style={{
+                    minHeight: '300px',
+                    maxHeight: '500px',
+                    aspectRatio: displayDims ? `${displayDims.w} / ${displayDims.h}` : undefined,
+                  }}
                 >
-                  <canvas
-                    ref={streamCanvasRef}
-                    className="max-w-full max-h-full"
-                    style={{ display: hasFirstFrame ? 'block' : 'none' }}
+                  <video
+                    ref={streamVideoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="absolute left-1/2 top-1/2"
+                    style={{
+                      display: hasFirstFrame ? 'block' : 'none',
+                      width: rotated ? displayDims?.h : displayDims?.w,
+                      height: rotated ? displayDims?.w : displayDims?.h,
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      transform: `translate(-50%, -50%)${mirror ? ' scaleX(-1)' : ''} rotate(${streamRotation}deg)`,
+                      objectFit: 'contain',
+                    }}
                   />
                   {!hasFirstFrame && (
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className="flex flex-col items-center gap-2 text-white/60">
                         <div className="h-8 w-8 rounded-full border-2 border-white/40 border-t-white animate-spin" />
-                        <p className="text-xs">Waiting for first frame...</p>
+                        <p className="text-xs">
+                          {mseReady ? 'Waiting for first frame...' : 'Preparing H.264 decoder...'}
+                        </p>
                       </div>
                     </div>
                   )}

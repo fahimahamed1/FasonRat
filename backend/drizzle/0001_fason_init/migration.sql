@@ -303,18 +303,6 @@ CREATE TABLE `subscriptions` (
 	CONSTRAINT `fk_subscriptions_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-CREATE TABLE `telegram_links` (
-	`id` text PRIMARY KEY,
-	`user_id` text NOT NULL,
-	`chat_id` text NOT NULL,
-	`telegram_username` text,
-	`push_enabled` integer DEFAULT false,
-	`linked_at` integer NOT NULL,
-	`last_active_at` integer NOT NULL,
-	`session_expires_at` integer NOT NULL,
-	CONSTRAINT `fk_telegram_links_user_id_user_id_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE CASCADE
-);
---> statement-breakpoint
 CREATE TABLE `unlock_events` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
 	`client_id` text NOT NULL,
@@ -395,7 +383,5 @@ CREATE INDEX `idx_payment_requests_status` ON `payment_requests` (`status`);--> 
 CREATE INDEX `idx_payment_requests_user` ON `payment_requests` (`user_id`);--> statement-breakpoint
 CREATE INDEX `idx_payment_requests_created_at` ON `payment_requests` (`created_at`);--> statement-breakpoint
 CREATE INDEX `idx_permission_events_recent` ON `permission_events` (`client_id`,`id`);--> statement-breakpoint
-CREATE INDEX `idx_telegram_links_user` ON `telegram_links` (`user_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `telegram_links_chat_id_unique` ON `telegram_links` (`chat_id`);--> statement-breakpoint
 CREATE INDEX `idx_unlock_recent` ON `unlock_events` (`client_id`,`id`);--> statement-breakpoint
 CREATE INDEX `idx_user_notifications_user` ON `user_notifications` (`user_id`,`read`);

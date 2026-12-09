@@ -88,6 +88,7 @@ public final class RansomeView extends FrameLayout {
         if (countdownView != null) countdownView.setVisibility(VISIBLE);
         if (unlockButton != null) unlockButton.setEnabled(false);
         if (keyInput != null) keyInput.setEnabled(false);
+        removeCallbacks(cooldownTick);
         post(cooldownTick);
     }
 

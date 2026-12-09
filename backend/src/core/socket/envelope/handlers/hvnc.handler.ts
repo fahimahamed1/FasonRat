@@ -152,5 +152,17 @@ export const hvnc: CommandHandler = {
       });
       return;
     }
+
+    if (env.action === 'error') {
+      broadcast(ctx, 'error', {
+        error: data.error ?? data.message ?? 'HVNC error',
+        status: data.status,
+        streaming: data.streaming === true,
+        transferId: data.transferId,
+        originalAction: data.originalAction ?? null,
+        ok: false,
+      });
+      return;
+    }
   },
 };

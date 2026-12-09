@@ -198,7 +198,7 @@ final class HvncEncoder {
                 int encH = Math.max(2, listener.getLastScreenH() * profile.scalePct / 100) & ~1;
                 double factor = 0.35 * q / 100.0;
                 long rawBitrate = (long) ((long) encW * encH * effectiveFps * factor);
-                int bitrate = (int) Math.max(100_000, Math.min(rawBitrate, 8_000_000));
+                int bitrate = profile.clampBitrate(rawBitrate);
                 params.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, bitrate);
                 params.putInt("frame-rate", effectiveFps);
                 needKeyframe = true;

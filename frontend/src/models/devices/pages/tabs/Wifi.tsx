@@ -538,7 +538,7 @@ export default function WifiPage() {
           <DialogBody>
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label>SSID (network name)</Label>
+                <Label>SSID</Label>
                 <Input
                   placeholder="SSID"
                   value={connectSSID}
@@ -549,7 +549,7 @@ export default function WifiPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label hint="leave empty for open networks">Password</Label>
+                <Label>Password</Label>
                 <Input
                   placeholder="Password"
                   value={connectPassword}
@@ -591,13 +591,9 @@ export default function WifiPage() {
                           connectHidden,
                         )}
                         size={192}
-                        label="Scan with any phone camera to connect"
+                        label="Scan to connect"
                         filename={`wifi-${connectSSID.replace(/[^a-zA-Z0-9_-]/g, '_')}`}
                       />
-                      <p className="text-[10px] text-muted-foreground text-center max-w-xs">
-                        Standard WiFi QR format, works with Android and iOS cameras.
-                        {connectPassword ? ' Includes the password.' : ' Open network, no password in the QR.'}
-                      </p>
                     </div>
                   )}
                 </div>

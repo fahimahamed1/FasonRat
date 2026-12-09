@@ -745,7 +745,7 @@ export default function NotificationsPage() {
                   if (e.key === 'Enter' && sendTitle) sendNotification();
                 }}
               />
-              <p className="text-xs text-muted-foreground">Shows this notification on the device screen.</p>
+              <p className="text-xs text-muted-foreground">Displays a notification on the device.</p>
             </div>
           </DialogBody>
           <DialogFooter>

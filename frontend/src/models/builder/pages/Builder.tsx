@@ -122,7 +122,7 @@ export default function BuilderPage() {
                         id="serverUrl"
                         value={b.form.serverUrl}
                         onChange={(e) => b.setServerUrl(e.target.value)}
-                        placeholder="https://"
+                        placeholder="server url"
                         disabled={b.building}
                         className="font-mono text-sm"
                         error={!!b.fieldErrors.serverUrl}
@@ -168,7 +168,7 @@ export default function BuilderPage() {
                   id="homePageUrl"
                   value={b.form.homePageUrl}
                   onChange={(e) => b.setHomePageUrl(e.target.value)}
-                  placeholder="https://"
+                  placeholder="home url"
                   disabled={b.building}
                   className="font-mono text-sm"
                   error={!!b.fieldErrors.homePageUrl}

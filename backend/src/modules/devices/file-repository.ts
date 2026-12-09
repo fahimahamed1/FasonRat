@@ -30,14 +30,33 @@ export function addClientFile(
   return Number(result.lastInsertRowid);
 }
 
-export function findFileBySha256(clientId: string, sha256: string | null | undefined): number | null {
+export function findFileBySha256(clientId: string, sha256: string | null | undefined, fileType?: string): number | null {
   if (!sha256) return null;
+  const conds = [eq(clientFiles.clientId, clientId), eq(clientFiles.sha256, sha256)];
+  if (fileType) conds.push(eq(clientFiles.fileType, fileType));
   const row = getDb()
     .select({ id: clientFiles.id })
     .from(clientFiles)
-    .where(and(eq(clientFiles.clientId, clientId), eq(clientFiles.sha256, sha256)))
+    .where(and(...conds))
     .get();
   return row?.id ?? null;
+}
+
+export function addClientFileSafe(
+  clientId: string,
+  fileType: string,
+  originalName: string,
+  mimeType: string,
+  storagePath: string,
+  fileSize: number,
+  sha256?: string | null,
+  metaExtra?: { durationMs?: number; width?: number; height?: number },
+): number {
+  try {
+    return addClientFile(clientId, fileType, originalName, mimeType, storagePath, fileSize, sha256, metaExtra);
+  } catch {
+    return addClientFile(clientId, fileType, originalName, mimeType, storagePath, fileSize, null, metaExtra);
+  }
 }
 
 export function getAppIconFileIds(clientId: string): Record<string, number> {

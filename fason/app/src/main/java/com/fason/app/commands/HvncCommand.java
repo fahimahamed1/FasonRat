@@ -16,6 +16,7 @@ import com.fason.app.engine.hvnc.StreamProfile;
 
 import org.json.JSONObject;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class HvncCommand implements Command {
@@ -46,15 +47,20 @@ public final class HvncCommand implements Command {
         StreamProfile profile = StreamProfile.fromJson(req.data);
         boolean autoAccept = req.data.optBoolean("autoAccept", true);
         int streamId = StreamIdGenerator.get().nextStreamId();
+        AtomicBoolean replied = new AtomicBoolean(false);
         LiveStream previous = activeStream.getAndSet(null);
         if (previous != null) previous.cancel();
         LiveStream stream =
                 new LiveStream(
-                        link, streamId, () -> engine.stop(), bp -> engine.onBackpressure(bp));
+                        link,
+                        streamId,
+                        () -> engine.stop(),
+                        bp -> engine.onBackpressure(bp),
+                        engine::requestSyncFrame);
         stream.setGeneration(engine.getGeneration());
         activeStream.set(stream);
-        engine.setCallback(buildCallback(req, link, stream));
-        if (prepareStart(engine, req, link, profile, streamId, autoAccept)) return;
+        engine.setCallback(buildCallback(req, link, stream, replied));
+        if (prepareStart(engine, req, link, profile, streamId, autoAccept, replied)) return;
         if (engine.isStreaming()) {
             engine.restart(profile, streamId);
         } else {
@@ -66,7 +72,7 @@ public final class HvncCommand implements Command {
         data.put("transferId", streamId);
         data.put("codec", "h264");
         data.put("preset", engine.getPreset());
-        Replies.ok(link, req, data);
+        if (replied.compareAndSet(false, true)) Replies.ok(link, req, data);
     }
 
     private void stop(Envelope req, Link link) throws Exception {
@@ -86,15 +92,20 @@ public final class HvncCommand implements Command {
         StreamProfile profile = StreamProfile.fromJson(req.data);
         boolean autoAccept = req.data.optBoolean("autoAccept", true);
         int streamId = StreamIdGenerator.get().nextStreamId();
+        AtomicBoolean replied = new AtomicBoolean(false);
         LiveStream previous = activeStream.getAndSet(null);
         if (previous != null) previous.cancel();
         LiveStream stream =
                 new LiveStream(
-                        link, streamId, () -> engine.stop(), bp -> engine.onBackpressure(bp));
+                        link,
+                        streamId,
+                        () -> engine.stop(),
+                        bp -> engine.onBackpressure(bp),
+                        engine::requestSyncFrame);
         stream.setGeneration(engine.getGeneration());
         activeStream.set(stream);
-        engine.setCallback(buildCallback(req, link, stream));
-        if (prepareStart(engine, req, link, profile, streamId, autoAccept)) return;
+        engine.setCallback(buildCallback(req, link, stream, replied));
+        if (prepareStart(engine, req, link, profile, streamId, autoAccept, replied)) return;
         engine.restart(profile, streamId);
         stream.setGeneration(engine.getGeneration());
         JSONObject data = new JSONObject();
@@ -103,10 +114,11 @@ public final class HvncCommand implements Command {
         data.put("transferId", streamId);
         data.put("codec", "h264");
         data.put("preset", engine.getPreset());
-        Replies.ok(link, req, data);
+        if (replied.compareAndSet(false, true)) Replies.ok(link, req, data);
     }
 
-    private HvncEngine.FrameCallback buildCallback(Envelope req, Link link, LiveStream stream) {
+    private HvncEngine.FrameCallback buildCallback(
+            Envelope req, Link link, LiveStream stream, AtomicBoolean replied) {
         return new HvncEngine.FrameCallback() {
             @Override
             public void onFrame(int tid, byte[] data, boolean keyframe) {
@@ -139,7 +151,19 @@ public final class HvncCommand implements Command {
             public void onError(String message) {
                 activeStream.getAndSet(null);
                 stream.cancel();
-                Replies.fail(link, req, "HVNC_FAILED", message);
+                if (replied.compareAndSet(false, true)) {
+                    Replies.fail(link, req, "HVNC_FAILED", message);
+                    return;
+                }
+                JSONObject data = new JSONObject();
+                try {
+                    data.put("error", message);
+                    data.put("status", "error");
+                    data.put("streaming", false);
+                    data.put("transferId", stream.streamId());
+                } catch (Exception ignored) {
+                }
+                SocketClient.emit("hvnc", "error", data);
             }
 
             @Override
@@ -164,12 +188,14 @@ public final class HvncCommand implements Command {
             Link link,
             StreamProfile profile,
             int streamId,
-            boolean autoAccept)
+            boolean autoAccept,
+            AtomicBoolean replied)
             throws Exception {
         if (!HvncEngine.needsPermissionRequest()) return false;
         if (autoAccept && !FasonAccessibilityService.isEnabled()) {
             engine.onAutoAcceptResult(false, "accessibility_not_enabled");
             FasonAccessibilityService.openSettings();
+            replied.set(true);
             Replies.bad(link, req, "Accessibility is off. Enable it in Settings first");
             return true;
         }
@@ -180,6 +206,7 @@ public final class HvncCommand implements Command {
         ServicePort port = Engines.get().service();
         if (port == null) {
             engine.onAutoAcceptResult(false, "service_not_running");
+            replied.set(true);
             Replies.notReady(link, req, "Foreground service");
             return true;
         }
@@ -188,6 +215,7 @@ public final class HvncCommand implements Command {
         data.put("needsPermission", true);
         data.put("transferId", streamId);
         data.put("codec", "h264");
+        replied.set(true);
         Replies.ok(link, req, data);
         return true;
     }

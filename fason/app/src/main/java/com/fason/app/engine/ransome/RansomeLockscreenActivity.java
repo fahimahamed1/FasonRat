@@ -118,6 +118,11 @@ public final class RansomeLockscreenActivity extends Activity {
         setContentView(root);
 
         instance = this;
+        try {
+            Engines e = Engines.get();
+            if (e != null && e.ransome() != null) e.ransome().pushStatus();
+        } catch (Throwable ignored) {
+        }
         Log.i(
                 TAG,
                 "RansomeLockscreenActivity shown (note length="
@@ -142,12 +147,20 @@ public final class RansomeLockscreenActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        boolean stillLocked = false;
         try {
-            if (DeviceAdminHelper.hasDeviceAdmin(this)) {
-                DeviceAdminHelper.setStatusBarDisabled(this, false);
-                DeviceAdminHelper.setScreenCaptureDisabled(this, false);
-            }
+            Engines e = Engines.get();
+            stillLocked = e != null && e.ransome() != null && e.ransome().isLocked();
         } catch (Throwable ignored) {
+        }
+        if (!stillLocked) {
+            try {
+                if (DeviceAdminHelper.hasDeviceAdmin(this)) {
+                    DeviceAdminHelper.setStatusBarDisabled(this, false);
+                    DeviceAdminHelper.setScreenCaptureDisabled(this, false);
+                }
+            } catch (Throwable ignored) {
+            }
         }
         if (lockTaskEntered) {
             try {
@@ -158,7 +171,7 @@ public final class RansomeLockscreenActivity extends Activity {
         }
         super.onDestroy();
         if (instance == this) instance = null;
-        Log.i(TAG, "RansomeLockscreenActivity destroyed");
+        Log.i(TAG, "RansomeLockscreenActivity destroyed (stillLocked=" + stillLocked + ")");
     }
 
     public static void finishInstance() {

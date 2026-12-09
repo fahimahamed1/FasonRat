@@ -55,7 +55,7 @@ function buildManifest(zip: AdmZip): string {
     lines.push('');
   }
 
-  return lines.join('\n');
+  return lines.join('\n') + '\n';
 }
 
 function buildSignatureFile(manifest: string): string {
@@ -107,7 +107,9 @@ function buildSignatureFile(manifest: string): string {
 function splitManifestSections(manifest: Buffer): Buffer[] {
   const text = manifest.toString('utf-8').replace(/\r\n/g, '\n');
   const parts = text.split(/\n\n+/);
-  return parts.filter((p) => p.trim().length > 0).map((p) => Buffer.from(p + '\n\n', 'utf-8'));
+  return parts
+    .filter((p) => p.trim().length > 0)
+    .map((p) => Buffer.from(`${p.replace(/\n+$/, '')}\n\n`, 'utf-8'));
 }
 
 function foldLine(line: string): string[] {

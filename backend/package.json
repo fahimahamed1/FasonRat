@@ -1,6 +1,6 @@
 {
   "name": "fasonrat-backend",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "FasonRat Backend - Fastify + node:sqlite",
   "type": "module",
   "engines": {

@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import { fetchAuthBlob } from '@/lib/api-client';
 
 function csvEscape(value: unknown): string {
@@ -76,6 +75,7 @@ export async function exportZIP(
 ): Promise<void> {
   if (entries.length === 0) return;
 
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const total = entries.length;
   let completed = 0;

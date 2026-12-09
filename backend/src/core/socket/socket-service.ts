@@ -194,20 +194,18 @@ class SocketService {
         transportMetrics.bump('panelRecordedEvents');
       }
     }
-    for (const room of rooms) this.io.to(room).emit(event, payload, binary);
+    if (rooms.length === 0) {
+      this.io.emit(event, payload, binary);
+      return;
+    }
+    let target: ReturnType<SocketIOServer['to']> = this.io.to(rooms[0]);
+    for (let i = 1; i < rooms.length; i++) target = target.to(rooms[i]);
+    target.emit(event, payload, binary);
   }
 
   private panelRoomsFor(deviceId: string): string[] {
     const ownerId = this.resolveOwner(deviceId);
     return ownerId ? ['admin', `user:${ownerId}`] : ['admin'];
-  }
-
-  getRecentPanelEvents(deviceId: string, sinceSeq: number): { seq: number; event: string; payload: Record<string, unknown>; at: number }[] {
-    return this.history.replaySince(sinceSeq, this.panelRoomsFor(deviceId)).events;
-  }
-
-  currentPanelSeq(): number {
-    return this.history.currentSeq();
   }
 
   private handlePanelConnection(socket: Socket): void {

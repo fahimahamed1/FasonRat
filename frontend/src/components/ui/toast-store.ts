@@ -19,8 +19,22 @@ export const toastStore: ToastStore = {
   remove: () => {},
 };
 
+const AUTO_DISMISS_MS = 4000;
+const DEDUP_WINDOW_MS = AUTO_DISMISS_MS;
+
 const listeners = new Set<() => void>();
 let toastIdCounter = 0;
+
+interface TrackedToast {
+  id: string;
+  key: string;
+  count: number;
+  at: number;
+  baseDescription?: string;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+const trackedToasts = new Map<string, TrackedToast>();
 
 export function subscribeToastChanges(listener: () => void): () => void {
   listeners.add(listener);
@@ -31,18 +45,58 @@ export function notifyToastChange(): void {
   listeners.forEach((l) => l());
 }
 
-export function addToast(toast: Omit<Toast, 'id'>): void {
-  const id = `toast-${++toastIdCounter}`;
-  toastStore.toasts = [...toastStore.toasts, { ...toast, id }];
+function dismissTracked(entry: TrackedToast): void {
+  clearTimeout(entry.timer);
+  if (trackedToasts.get(entry.key) === entry) trackedToasts.delete(entry.key);
+  toastStore.toasts = toastStore.toasts.filter((t) => t.id !== entry.id);
   notifyToastChange();
-  setTimeout(() => {
-    toastStore.toasts = toastStore.toasts.filter((t) => t.id !== id);
-    notifyToastChange();
-  }, 4000);
+}
+
+function updateTracked(entry: TrackedToast): void {
+  entry.count++;
+  entry.at = Date.now();
+  clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => dismissTracked(entry), AUTO_DISMISS_MS);
+  const description =
+    entry.count > 1
+      ? entry.baseDescription
+        ? `${entry.baseDescription} ×${entry.count}`
+        : `×${entry.count}`
+      : entry.baseDescription;
+  toastStore.toasts = toastStore.toasts.map((t) => (t.id === entry.id ? { ...t, description } : t));
+  notifyToastChange();
+}
+
+export function addToast(input: Omit<Toast, 'id'>): void {
+  const key = `${input.type}|${input.title}|${input.description ?? ''}`;
+  const existing = trackedToasts.get(key);
+  if (existing && Date.now() - existing.at <= DEDUP_WINDOW_MS) {
+    updateTracked(existing);
+    return;
+  }
+  const id = `toast-${++toastIdCounter}`;
+  const entry: TrackedToast = {
+    id,
+    key,
+    count: 1,
+    at: Date.now(),
+    baseDescription: input.description,
+    timer: setTimeout(() => dismissTracked(entry), AUTO_DISMISS_MS),
+  };
+  trackedToasts.set(key, entry);
+  toastStore.toasts = [...toastStore.toasts, { ...input, id }];
+  notifyToastChange();
 }
 
 toastStore.add = addToast;
 toastStore.remove = (id: string) => {
+  for (const [key, entry] of trackedToasts) {
+    if (entry.id === id) {
+      clearTimeout(entry.timer);
+      trackedToasts.delete(key);
+      break;
+    }
+  }
   toastStore.toasts = toastStore.toasts.filter((t) => t.id !== id);
   notifyToastChange();
 };

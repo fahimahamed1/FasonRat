@@ -464,9 +464,7 @@ export default function GpsPage() {
           {}
           {(gpsInterval > 0 || liveStreaming) && (
             <div className="rounded-md border border-primary/20 bg-primary/5 p-2 text-[11px] text-muted-foreground">
-              {gpsInterval > 0
-                ? 'Polling active, auto-resumes on reconnect. Live stream controls are off.'
-                : 'Live stream active, does not auto-resume on reconnect. Use polling to keep tracking.'}
+              {gpsInterval > 0 ? 'Polling active' : 'Live stream active'}
             </div>
           )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">

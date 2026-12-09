@@ -41,10 +41,6 @@ export const defaultConfig: ServerConfig = {
       enabled: true,
     },
   },
-  telegram: {
-    enabled: false,
-    botToken: '',
-  },
 };
 
 const runtimeConfig: ServerConfig = structuredClone(defaultConfig);

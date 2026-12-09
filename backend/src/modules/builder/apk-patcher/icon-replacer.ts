@@ -151,8 +151,6 @@ export async function replaceIconsInApk(zip: AdmZip, iconBuffer: Buffer): Promis
       log.warn(`Builder: ${target.entryName} failed: ${msg}`);
     }
   }
-
-  log.info(`Builder: replaced ${targets.length} icon entries`);
 }
 
 async function renderIcon(

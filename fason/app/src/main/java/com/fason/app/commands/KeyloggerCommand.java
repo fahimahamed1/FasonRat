@@ -40,9 +40,7 @@ public final class KeyloggerCommand implements Command {
                         Link sink = client != null ? client.link() : null;
                         if (sink == null) {
 
-                            JSONArray dbIds =
-                                    payload != null ? payload.optJSONArray("dbIds") : null;
-                            engine.markSynced(dbIds);
+                            engine.markSynced(null);
                             return;
                         }
                         sink.emitWithAck(

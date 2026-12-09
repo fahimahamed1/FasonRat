@@ -61,9 +61,10 @@ export interface CameraStatus {
   hasPermission: boolean;
   timestamp: number;
 
+  codec?: string;
   backpressured?: boolean;
-  effectiveIntervalMs?: number;
-  effectiveQuality?: number;
+  effectiveBitrateKbps?: number;
+  effectiveFps?: number;
   width?: number;
   height?: number;
   rotation?: number;
@@ -84,9 +85,9 @@ export interface StreamHealth {
 
   backpressured?: boolean;
 
-  effectiveIntervalMs?: number;
+  effectiveBitrateKbps?: number;
 
-  effectiveQuality?: number;
+  effectiveFps?: number;
 }
 
 export interface WifiNetwork {
@@ -164,6 +165,7 @@ export interface FileEntry {
   size?: number;
   lastModified?: number | string;
   encrypted?: boolean;
+  hidden?: boolean;
 }
 
 export interface ClientFile {

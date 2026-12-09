@@ -32,6 +32,7 @@ public final class LiveStream {
     private final Link link;
     private final int streamId;
     private final Runnable onStop;
+    private final Runnable syncFrameRequester;
     private final AtomicInteger seq = new AtomicInteger();
     private final BlockingQueue<FramePayload> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final AtomicBoolean running = new AtomicBoolean(true);
@@ -44,6 +45,8 @@ public final class LiveStream {
     private final AtomicLong queuedBytes = new AtomicLong();
     private volatile int generation = 0;
     private volatile long startNanoTime = 0L;
+    private volatile boolean dropUntilKeyframe = false;
+    private volatile long lastSyncRequestAt = 0L;
 
     public LiveStream(Link link, Runnable onStop) {
         this(link, StreamIdGenerator.get().nextStreamId(), onStop, null);
@@ -53,15 +56,21 @@ public final class LiveStream {
         this(link, streamId, onStop, null);
     }
 
+    public LiveStream(Link link, int streamId, Runnable onStop, java.util.function.Consumer<Boolean> backpressureListener) {
+        this(link, streamId, onStop, backpressureListener, null);
+    }
+
     public LiveStream(
             Link link,
             int streamId,
             Runnable onStop,
-            java.util.function.Consumer<Boolean> backpressureListener) {
+            java.util.function.Consumer<Boolean> backpressureListener,
+            Runnable syncFrameRequester) {
         this.link = link;
         this.streamId = streamId;
         this.onStop = onStop;
         this.backpressureListener = backpressureListener;
+        this.syncFrameRequester = syncFrameRequester;
         this.pump =
                 Executors.newSingleThreadExecutor(
                         r -> {
@@ -118,34 +127,77 @@ public final class LiveStream {
         }
         disconnectedAt = 0L;
 
+        if (syncFrameRequester != null) {
+            if (!keyframe && dropUntilKeyframe) {
+                dropped.incrementAndGet();
+                requestSyncFrame();
+                return;
+            }
+        }
+
         FramePayload fp = new FramePayload(payload, keyframe);
 
         long currentBytes = queuedBytes.get();
+        boolean evictedForBudget = false;
         if (currentBytes + payload.length > QUEUE_BYTE_BUDGET) {
             FramePayload evicted;
             while ((evicted = queue.poll()) != null) {
                 queuedBytes.addAndGet(-evicted.data.length);
                 dropped.incrementAndGet();
+                evictedForBudget = true;
                 if (queuedBytes.get() + payload.length <= QUEUE_BYTE_BUDGET) break;
             }
         }
 
-        if (!queue.offer(fp)) {
-            queue.poll();
-            if (!queue.offer(fp)) {
-                dropped.incrementAndGet();
-                return;
-            }
+        if (syncFrameRequester != null && evictedForBudget && !keyframe) {
+            dropUntilKeyframe = true;
             dropped.incrementAndGet();
-            if (backpressure.get() && backpressureListener != null) {
-                try {
-                    backpressureListener.accept(true);
-                } catch (Exception ignored) {
+            requestSyncFrame();
+            return;
+        }
+
+        if (!queue.offer(fp)) {
+            if (keyframe && syncFrameRequester != null) {
+                FramePayload oldest = queue.poll();
+                FramePayload newest = queue.poll();
+                if (newest != null) {
+                    dropped.incrementAndGet();
+                    queuedBytes.addAndGet(-newest.data.length);
                 }
+                if (oldest != null) queue.offer(oldest);
+                if (queue.offer(fp)) {
+                    queuedBytes.addAndGet(payload.length);
+                } else {
+                    dropped.incrementAndGet();
+                    return;
+                }
+            } else if (syncFrameRequester == null) {
+                FramePayload evicted = queue.poll();
+                if (evicted != null) {
+                    queuedBytes.addAndGet(-evicted.data.length);
+                }
+                if (queue.offer(fp)) {
+                    queuedBytes.addAndGet(payload.length);
+                } else {
+                    dropped.incrementAndGet();
+                    return;
+                }
+                dropped.incrementAndGet();
+                if (backpressure.get() && backpressureListener != null) {
+                    try {
+                        backpressureListener.accept(true);
+                    } catch (Exception ignored) {
+                    }
+                }
+            } else {
+                dropUntilKeyframe = true;
+                dropped.incrementAndGet();
+                requestSyncFrame();
             }
         } else {
             queuedBytes.addAndGet(payload.length);
         }
+        if (keyframe) dropUntilKeyframe = false;
         if (queue.size() >= HIGH_WATER_MARK && !backpressure.get()) {
             backpressure.set(true);
             if (backpressureListener != null) {
@@ -154,6 +206,18 @@ public final class LiveStream {
                 } catch (Exception ignored) {
                 }
             }
+        }
+    }
+
+    private void requestSyncFrame() {
+        Runnable r = syncFrameRequester;
+        if (r == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSyncRequestAt < 500) return;
+        lastSyncRequestAt = now;
+        try {
+            r.run();
+        } catch (Exception ignored) {
         }
     }
 

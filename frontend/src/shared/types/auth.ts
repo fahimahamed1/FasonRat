@@ -30,8 +30,7 @@ export type Permission =
   | 'settings:edit'
   | 'stats:view'
   | 'files:download'
-  | 'payments:manage'
-  | 'telegram:use';
+  | 'payments:manage';
 
 export const ALL_PERMISSIONS: Permission[] = [
   'dashboard:view',
@@ -64,7 +63,6 @@ export const ALL_PERMISSIONS: Permission[] = [
   'stats:view',
   'files:download',
   'payments:manage',
-  'telegram:use',
 ];
 
 export const DEFAULT_USER_PERMISSIONS: Permission[] = [
@@ -92,7 +90,6 @@ export const DEFAULT_USER_PERMISSIONS: Permission[] = [
   'builder:access',
   'files:download',
   'settings:view',
-  'telegram:use',
 ];
 
 export const PERMISSION_GROUPS = [
@@ -151,11 +148,6 @@ export const PERMISSION_GROUPS = [
         key: 'payments:manage' as Permission,
         label: 'Manage Payments',
         description: 'Review, approve, or reject payments and manage subscription',
-      },
-      {
-        key: 'telegram:use' as Permission,
-        label: 'Telegram Bot',
-        description: 'Use the bot to manage your devices',
       },
     ],
   },

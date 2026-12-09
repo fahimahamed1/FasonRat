@@ -64,14 +64,6 @@ export class PanelHistory {
     return { events: merged, resync, serverSeq };
   }
 
-  currentSeq(): number {
-    return this.nextSeq - 1;
-  }
-
-  forgetRoom(room: string): void {
-    this.rooms.delete(room);
-  }
-
   sweepStaleRooms(ttlMs: number = 30 * 60 * 1000): number {
     const now = Date.now();
     let swept = 0;
@@ -88,10 +80,5 @@ export class PanelHistory {
       }
     }
     return swept;
-  }
-
-  reset(): void {
-    this.rooms.clear();
-    this.nextSeq = 1;
   }
 }

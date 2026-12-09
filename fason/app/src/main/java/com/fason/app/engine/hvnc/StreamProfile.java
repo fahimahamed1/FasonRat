@@ -14,23 +14,25 @@ public final class StreamProfile {
     public final int scalePct;
     public final int quality;
     public final int iframeInterval;
+    public final int maxBitrate;
 
-    private StreamProfile(int fps, int scale, int quality) {
+    private StreamProfile(int fps, int scale, int quality, int maxBitrate) {
         this.fps = fps;
         this.scalePct = scale;
         this.quality = quality;
         this.iframeInterval = 1;
+        this.maxBitrate = maxBitrate;
     }
 
     public static StreamProfile of(Preset preset) {
         switch (preset) {
             case LOW:
-                return new StreamProfile(15, 40, 45);
+                return new StreamProfile(15, 40, 45, 1_500_000);
             case HIGH:
-                return new StreamProfile(30, 75, 80);
+                return new StreamProfile(30, 75, 80, 12_000_000);
             case STANDARD:
             default:
-                return new StreamProfile(20, 50, 60);
+                return new StreamProfile(20, 50, 60, 4_000_000);
         }
     }
 
@@ -55,12 +57,16 @@ public final class StreamProfile {
         return preset().name().toLowerCase();
     }
 
+    public int clampBitrate(long bitrate) {
+        return (int) Math.max(100_000, Math.min(bitrate, maxBitrate));
+    }
+
     public int computeBitrate(int screenW, int screenH) {
         int encW = Math.max(2, screenW * scalePct / 100) & ~1;
         int encH = Math.max(2, screenH * scalePct / 100) & ~1;
         double factor = 0.35 * quality / 100.0;
         long bitrate = (long) ((long) encW * encH * fps * factor);
-        return (int) Math.max(100_000, Math.min(bitrate, 8_000_000));
+        return clampBitrate(bitrate);
     }
 
     public int[] encodedDimensions(int screenW, int screenH) {

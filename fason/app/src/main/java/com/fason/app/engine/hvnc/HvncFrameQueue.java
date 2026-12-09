@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 final class HvncFrameQueue {
 
     private static final String TAG = "HvncFrameQueue";
-    private static final int MAX_QUEUE = 1;
+    private static final int MAX_QUEUE = 2;
 
     static final class EncodedFrame {
         final byte[] data;
@@ -73,33 +73,15 @@ final class HvncFrameQueue {
             return;
         }
 
-        if (!queue.offer(frame)) {
-            boolean droppedP = false;
-            Object[] snapshot = queue.toArray();
-            for (int i = 0; i < snapshot.length; i++) {
-                EncodedFrame f = (EncodedFrame) snapshot[i];
-                if (!f.keyframe) {
-                    java.util.Iterator<EncodedFrame> it = queue.iterator();
-                    while (it.hasNext()) {
-                        if (it.next() == f) {
-                            it.remove();
-                            droppedP = true;
-                            break;
-                        }
-                    }
-                    if (droppedP) break;
-                }
-            }
-            if (droppedP) {
-                queue.offer(frame);
-                callback.onKeyframeRequested();
-                dropUntilKeyframe = true;
-            } else {
+        if (queue.offer(frame)) return;
 
-                dropUntilKeyframe = true;
-                callback.onKeyframeRequested();
-            }
+        EncodedFrame head = queue.peek();
+        if (head != null && !head.keyframe) {
+            queue.poll();
+            queue.offer(frame);
         }
+        dropUntilKeyframe = true;
+        callback.onKeyframeRequested();
     }
 
     void startSender() {

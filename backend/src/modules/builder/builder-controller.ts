@@ -1,6 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { getRequestUser } from '../../core/auth/index.js';
-import { log, errMsg } from '../../shared/logger/index.js';
+import { errMsg } from '../../shared/logger/index.js';
 import { HttpError } from '../../shared/errors/index.js';
 import {
   getServerUrlInfo,
@@ -18,6 +18,8 @@ export async function getServerUrl(request: FastifyRequest, _reply: FastifyReply
   const data = getServerUrlInfo(request);
   return { success: true, data };
 }
+
+const ACCEPTED_ICON_MIME = ['image/png', 'image/jpeg', 'image/webp'];
 
 export async function buildApk(request: FastifyRequest, _reply: FastifyReply) {
   const builderUser = getRequestUser(request);
@@ -64,8 +66,8 @@ export async function buildApk(request: FastifyRequest, _reply: FastifyReply) {
       } else if (part.type === 'file') {
         const file = part as { fieldname: string; mimetype?: string; file: NodeJS.ReadableStream };
         if (file.fieldname === 'appIcon') {
-          if (!file.mimetype?.startsWith('image/')) {
-            throw new HttpError(400, 'Icon must be an image file');
+          if (!file.mimetype || !ACCEPTED_ICON_MIME.includes(file.mimetype)) {
+            throw new HttpError(400, 'Icon must be a PNG, JPEG, or WebP image');
           }
           try {
             const chunks: Buffer[] = [];
@@ -78,7 +80,6 @@ export async function buildApk(request: FastifyRequest, _reply: FastifyReply) {
               chunks.push(chunk as Buffer);
             }
             iconBuffer = Buffer.concat(chunks);
-            log.info(`Builder: icon received (${iconBuffer.length} bytes)`);
           } catch (err) {
             if (err instanceof HttpError) throw err;
             throw new HttpError(400, `Icon read failed: ${errMsg(err)}`);

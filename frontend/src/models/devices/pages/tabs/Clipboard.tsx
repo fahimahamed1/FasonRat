@@ -487,7 +487,7 @@ export default function ClipboardPage() {
           <DialogBody>
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Writes text to the device clipboard, ready to paste.
+                Copies text to the device clipboard.
               </p>
               <div className="space-y-1.5">
                 <Label hint={`${setText.length} chars`}>Text</Label>

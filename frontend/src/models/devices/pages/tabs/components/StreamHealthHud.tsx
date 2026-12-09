@@ -47,7 +47,7 @@ export function StreamHealthHud({ health }: StreamHealthHudProps) {
         <Badge
           variant="secondary"
           className="border-warning bg-warning/90 px-1.5 py-0.5 text-[10px] text-white"
-          data-tooltip={`Adapting: ${health.effectiveIntervalMs ?? 0}ms / Q${health.effectiveQuality ?? 0}`}
+          data-tooltip={`Adapting: ${health.effectiveBitrateKbps ?? 0} kbps / ${health.effectiveFps ?? 0} fps`}
         >
           <Gauge className="mr-1 h-2.5 w-2.5" />
           ADAPT

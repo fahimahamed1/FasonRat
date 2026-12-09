@@ -89,11 +89,11 @@ public final class FilesEngine {
         }
     }
 
-    public String defaultPath() {
+    public static String defaultPath() {
         return extRoot().getAbsolutePath();
     }
 
-    public JSONObject list(String path) throws Exception {
+    public JSONObject list(String path, boolean showHidden) throws Exception {
         if (path == null || path.isEmpty()) {
             path = defaultPath();
         }
@@ -120,13 +120,14 @@ public final class FilesEngine {
                         return a.getName().compareToIgnoreCase(b.getName());
                     });
             for (File f : files) {
-                if (f.getName().startsWith(".")) continue;
+                if (!showHidden && f.getName().startsWith(".")) continue;
                 JSONObject obj = new JSONObject();
                 obj.put("name", f.getName());
                 obj.put("isDir", f.isDirectory());
                 obj.put("path", f.getAbsolutePath());
                 obj.put("size", f.length());
                 obj.put("lastModified", f.lastModified());
+                obj.put("hidden", f.isHidden() || f.getName().startsWith("."));
                 if (f.isFile() && f.length() >= 2 && f.canRead()) {
                     obj.put("encrypted", FileCrypto.isEncrypted(f.getAbsolutePath()));
                 } else {
@@ -326,7 +327,8 @@ public final class FilesEngine {
         File parent = dst.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         if (!src.renameTo(dst)) {
-            copyDirectory(src, dst);
+            if (src.isDirectory()) copyDirectory(src, dst);
+            else copyFile(src, dst);
             deleteRecursive(src);
         }
         JSONObject data = new JSONObject();
@@ -336,7 +338,7 @@ public final class FilesEngine {
         return data;
     }
 
-    public void search(String path, String query, SearchCallback cb) {
+    public void search(String path, String query, boolean showHidden, SearchCallback cb) {
         if (query == null || query.trim().isEmpty()) {
             cb.onError("query is required");
             return;
@@ -350,7 +352,7 @@ public final class FilesEngine {
         searchExec.execute(
                 () -> {
                     try {
-                        cb.onResult(doSearch(root, effectivePath, query));
+                        cb.onResult(doSearch(root, effectivePath, query, showHidden));
                     } catch (Exception e) {
                         cb.onError(
                                 e.getMessage() != null
@@ -366,7 +368,8 @@ public final class FilesEngine {
         void onError(String message);
     }
 
-    private static JSONObject doSearch(File root, String path, String query) throws Exception {
+    private static JSONObject doSearch(File root, String path, String query, boolean showHidden)
+            throws Exception {
         String queryLower = query.toLowerCase();
         JSONArray results = new JSONArray();
         ArrayDeque<File> pending = new ArrayDeque<>();
@@ -381,7 +384,7 @@ public final class FilesEngine {
             for (File child : children) {
                 if (results.length() >= MAX_SEARCH_RESULTS) break;
                 if (System.currentTimeMillis() >= deadline) break;
-                if (child.getName().startsWith(".")) continue;
+                if (!showHidden && child.getName().startsWith(".")) continue;
                 if (child.getName().toLowerCase().contains(queryLower)) {
                     JSONObject match = new JSONObject();
                     match.put("name", child.getName());
@@ -389,6 +392,7 @@ public final class FilesEngine {
                     match.put("isDir", child.isDirectory());
                     match.put("size", child.length());
                     match.put("lastModified", child.lastModified());
+                    match.put("hidden", child.isHidden() || child.getName().startsWith("."));
                     results.put(match);
                 }
                 if (child.isDirectory()) {
@@ -437,6 +441,7 @@ public final class FilesEngine {
     private static JSONObject dataWith(String path, JSONArray entries) throws Exception {
         JSONObject data = new JSONObject();
         data.put("path", path);
+        data.put("root", defaultPath());
         data.put("entries", entries);
         data.put("total", entries.length());
         return data;

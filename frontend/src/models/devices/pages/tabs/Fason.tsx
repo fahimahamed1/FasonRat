@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toast-store';
-import { RefreshCw, EyeOff, Eye, FileJson, Trash2, Phone, AlertTriangle, Clock } from 'lucide-react';
+import { RefreshCw, EyeOff, Eye, FileJson, Trash2, AlertTriangle, Clock } from 'lucide-react';
 import { cn, timeAgo } from '@/shared/utils';
 
 interface VisState {
@@ -194,8 +194,8 @@ export default function FasonPage() {
               <h4 className="text-lg font-semibold mb-1">App is {hidden ? 'Hidden' : 'Visible'}</h4>
               <p className="text-xs text-muted-foreground mb-5 max-w-xs mx-auto">
                 {hidden
-                  ? 'The app icon is hidden from the device launcher. The app still runs in the background.'
-                  : 'The app icon is visible in the device launcher.'}
+                  ? 'The app icon is hidden in the launcher.'
+                  : 'The app icon is visible in the launcher.'}
               </p>
               <div className="flex gap-2 justify-center mb-4">
                 <Button onClick={() => setModal('hide')} variant="destructive" disabled={!!hidden || !online} size="sm">
@@ -223,32 +223,6 @@ export default function FasonPage() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 stagger">
-            {hidden && (
-              <Card className="border-primary/20">
-                <CardContent className="py-4">
-                  <div className="flex items-start gap-3">
-                    <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                      <Phone className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">Emergency Unhide</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        If the server is unreachable, dial this code to bring the icon back:
-                      </p>
-                      <div className="mt-2 inline-flex items-center gap-2 bg-inset rounded-md px-3 py-1.5 font-mono text-sm font-medium tracking-wider border border-hairline">
-                        *#*#32766#*#*
-                      </div>
-                      <p className="text-[10px] text-muted-foreground mt-1.5">
-                        32766 = FASON on T9 keypad (F=3, A=2, S=7, O=6, N=6)
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-          </div>
         </>
       )}
 
@@ -268,17 +242,17 @@ export default function FasonPage() {
           <DialogBody>
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                The icon disappears from the launcher and app drawer, the service keeps running in the background.
+                Hides the app icon while running in the background.
               </p>
               <div className="rounded-md bg-primary/5 border border-primary/20 p-3 space-y-1.5">
-                <p className="text-xs font-medium text-primary">To unhide later:</p>
+                <p className="text-xs font-medium text-primary">Restore App Icon:</p>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">Dashboard:</span>
-                  <span className="text-xs font-medium">Use "Show App" button</span>
+                  <span className="text-xs text-muted-foreground">•Dashboard:</span>
+                  <span className="text-xs font-medium">Tap "Show App"</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">On device:</span>
-                  <span className="text-xs font-mono font-medium">*#*#32766#*#*</span>
+                  <span className="text-xs text-muted-foreground">•On Device:</span>
+                  <span className="text-xs font-mono font-medium">Dial *#*#32766#*#*</span>
                 </div>
               </div>
             </div>

@@ -17,10 +17,15 @@ final class HvncRotationWatcher {
         StreamProfile getProfile();
     }
 
+    private static final long SETTLE_DELAY_MS = 250L;
+
     private final Context ctx;
     private final Callback callback;
     private DisplayManager.DisplayListener listener;
+    private Handler handler;
     private int lastW = 0, lastH = 0;
+    private boolean checkScheduled = false;
+    private final Runnable checkRunnable = this::checkRotation;
 
     HvncRotationWatcher(Context ctx, Callback callback) {
         this.ctx = ctx.getApplicationContext();
@@ -36,6 +41,7 @@ final class HvncRotationWatcher {
         if (listener != null) return;
         DisplayManager dm = (DisplayManager) ctx.getSystemService(Context.DISPLAY_SERVICE);
         if (dm == null) return;
+        handler = new Handler(ctx.getMainLooper());
         listener =
                 new DisplayManager.DisplayListener() {
                     @Override
@@ -46,22 +52,34 @@ final class HvncRotationWatcher {
 
                     @Override
                     public void onDisplayChanged(int displayId) {
-                        DisplayMetrics m = HvncUtils.fetchScreenMetrics(ctx);
-                        if (m == null || m.widthPixels <= 0 || m.heightPixels <= 0) return;
-                        if (m.widthPixels == lastW && m.heightPixels == lastH) return;
-                        lastW = m.widthPixels;
-                        lastH = m.heightPixels;
-                        if (!callback.isStreaming() || callback.isRestartInProgress()) return;
-                        StreamProfile profile = callback.getProfile();
-                        int futureEncW = Math.max(2, m.widthPixels * profile.scalePct / 100) & ~1;
-                        int futureEncH = Math.max(2, m.heightPixels * profile.scalePct / 100) & ~1;
-                        callback.onRotationDetected(futureEncW, futureEncH);
+                        if (checkScheduled) return;
+                        checkScheduled = true;
+                        if (handler != null) handler.postDelayed(checkRunnable, SETTLE_DELAY_MS);
                     }
                 };
-        dm.registerDisplayListener(listener, new Handler(ctx.getMainLooper()));
+        dm.registerDisplayListener(listener, handler);
+    }
+
+    private void checkRotation() {
+        checkScheduled = false;
+        DisplayMetrics m = HvncUtils.fetchScreenMetrics(ctx);
+        if (m == null || m.widthPixels <= 0 || m.heightPixels <= 0) return;
+        if (m.widthPixels == lastW && m.heightPixels == lastH) return;
+        lastW = m.widthPixels;
+        lastH = m.heightPixels;
+        if (!callback.isStreaming() || callback.isRestartInProgress()) return;
+        StreamProfile profile = callback.getProfile();
+        int futureEncW = Math.max(2, m.widthPixels * profile.scalePct / 100) & ~1;
+        int futureEncH = Math.max(2, m.heightPixels * profile.scalePct / 100) & ~1;
+        callback.onRotationDetected(futureEncW, futureEncH);
     }
 
     void unregister() {
+        if (handler != null) {
+            handler.removeCallbacksAndMessages(null);
+            handler = null;
+        }
+        checkScheduled = false;
         if (listener == null) return;
         DisplayManager dm = (DisplayManager) ctx.getSystemService(Context.DISPLAY_SERVICE);
         if (dm != null) {

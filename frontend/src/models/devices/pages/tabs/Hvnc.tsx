@@ -65,19 +65,19 @@ type VideoFrameCallbackCapable = HTMLVideoElement & {
 const PRESET_INFO: Record<Preset, { label: string; desc: string; bandwidth: string; network: string; fps: number }> = {
   low: {
     label: 'Low',
-    desc: 'Less data, best for poor networks',
+    desc: 'Less data, poor networks',
     bandwidth: '~1.0 Mbps',
     network: 'Good for 3G',
     fps: 15,
   },
   standard: {
     label: 'Standard',
-    desc: 'Balanced for most users',
+    desc: 'Balanced for most network',
     bandwidth: '~2.7 Mbps',
     network: 'Good for 4G',
     fps: 20,
   },
-  high: { label: 'High', desc: 'Best quality, needs WiFi', bandwidth: '~8.0 Mbps', network: 'Needs WiFi/5G', fps: 30 },
+  high: { label: 'High', desc: 'Best quality, high network', bandwidth: '~12 Mbps', network: 'Needs WiFi/5G', fps: 30 },
 };
 
 const START_CODE = new Uint8Array([0, 0, 0, 1]);
@@ -157,6 +157,7 @@ export default function HvncPage() {
   const lastFrameTimeRef = useRef(0);
   const [stalled, setStalled] = useState(false);
   const stalledRef = useRef(false);
+  const stallStrikesRef = useRef(0);
 
   const pendingFramesRef = useRef<PendingFrame[]>([]);
 
@@ -252,6 +253,8 @@ export default function HvncPage() {
       onReady: () => {
         mseReadyRef.current = true;
         setMseReady(true);
+        const v = videoRef.current;
+        if (v && v.paused) v.play().catch(() => {});
 
         const jm = jmuxerRef.current;
         const pending = pendingFramesRef.current;
@@ -341,6 +344,15 @@ export default function HvncPage() {
       if (cid !== id) return;
       const action = String(payload.action ?? '');
       const payloadTid = Number(payload.transferId);
+      if (
+        Number.isFinite(payloadTid) &&
+        payloadTid > 0 &&
+        action === 'stream_info' &&
+        hvncTransferIdRef.current > 0 &&
+        payloadTid !== hvncTransferIdRef.current
+      ) {
+        return;
+      }
       if (
         Number.isFinite(payloadTid) &&
         payloadTid > 0 &&
@@ -524,8 +536,6 @@ export default function HvncPage() {
       const data = new Uint8Array(binary);
       if (data.length === 0) return;
 
-      lastFrameTimeRef.current = Date.now();
-
       const wireFlags = Number(meta.flags ?? 0);
       const isKey = (wireFlags & WIRE_FLAG_KEYFRAME) !== 0;
 
@@ -558,17 +568,18 @@ export default function HvncPage() {
       frameCounterRef.current++;
       lastFrameTimeRef.current = Date.now();
       const v = videoRef.current;
-      if (v && v.buffered.length > 0) {
+      if (v && !v.seeking && v.buffered.length > 0) {
         const end = v.buffered.end(v.buffered.length - 1);
-        if (end - v.currentTime > 0.8) {
+        if (end - v.currentTime > 0.45) {
           try {
-            v.currentTime = end - 0.1;
+            v.currentTime = Math.max(0, end - 0.12);
           } catch {}
         }
       }
       if (stalledRef.current) {
         stalledRef.current = false;
         setStalled(false);
+        stallStrikesRef.current = 0;
       }
     });
     return unsub;
@@ -589,10 +600,18 @@ export default function HvncPage() {
         stalledRef.current = true;
         setStalled(true);
         requestKeyframe();
+        stallStrikesRef.current++;
+        if (stallStrikesRef.current >= 6) {
+          stallStrikesRef.current = 0;
+          lastFrameTimeRef.current = Date.now();
+          reinitJmuxer();
+        }
+      } else {
+        stallStrikesRef.current = 0;
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [streaming, requestKeyframe]);
+  }, [streaming, requestKeyframe, reinitJmuxer]);
 
   const startStream = useCallback(async () => {
     if (!id || startingRef.current) return;
@@ -903,17 +922,10 @@ export default function HvncPage() {
             <span className="text-[11px] font-medium">{PRESET_INFO[preset].network}</span>
           </div>
           <div className="mt-3 flex items-center justify-between gap-3 p-3 rounded-md bg-inset border border-hairline">
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-medium">Auto-accept screen capture</span>
-              <span className="text-[10px] text-muted-foreground">
-                Grant projection consent automatically on device
-              </span>
-            </div>
+            <span className="text-xs font-medium">Auto accept screen capture</span>
             <Switch checked={autoAccept} onCheckedChange={setAutoAccept} />
           </div>
-          <p className="text-[11px] text-muted-foreground mt-3">
-            H.264, tap to click, drag to swipe, hold for long press
-          </p>
+          <p className="text-[11px] text-muted-foreground mt-3">H.264 streaming with touch controls</p>
         </SectionCard>
       )}
 

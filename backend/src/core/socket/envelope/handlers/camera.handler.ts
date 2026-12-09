@@ -47,6 +47,20 @@ export const camera: CommandHandler = {
         streaming: data.streaming === true,
         providerReady: data.providerReady === true,
         hasPermission: data.hasPermission === true,
+        codec: typeof data.codec === 'string' ? data.codec : undefined,
+        width: typeof data.width === 'number' ? data.width : undefined,
+        height: typeof data.height === 'number' ? data.height : undefined,
+        rotation: typeof data.rotation === 'number' ? data.rotation : undefined,
+        torch: typeof data.torch === 'boolean' ? data.torch : undefined,
+        zoom: typeof data.zoom === 'number' ? data.zoom : undefined,
+        frameCount: typeof data.frameCount === 'number' ? data.frameCount : undefined,
+        bytesSent: typeof data.bytesSent === 'number' ? data.bytesSent : undefined,
+        elapsedSec: typeof data.elapsedSec === 'number' ? data.elapsedSec : undefined,
+        lastFrameAgoMs: typeof data.lastFrameAgoMs === 'number' ? data.lastFrameAgoMs : undefined,
+        backpressured: typeof data.backpressured === 'boolean' ? data.backpressured : undefined,
+        effectiveBitrateKbps:
+          typeof data.effectiveBitrateKbps === 'number' ? data.effectiveBitrateKbps : undefined,
+        effectiveFps: typeof data.effectiveFps === 'number' ? data.effectiveFps : undefined,
         timestamp: Date.now(),
       };
       setState(ctx.deviceId, 'camera_status', status);
@@ -96,33 +110,35 @@ export const camera: CommandHandler = {
         });
         return;
       }
+      const streamMeta = {
+        codec: typeof data.codec === 'string' ? data.codec : 'h264',
+        cameraId: data.camera,
+        width: data.width,
+        height: data.height,
+        rotation: data.rotation,
+        torch: data.torch,
+        zoom: data.zoom,
+        fps: data.fps,
+        bitrateKbps: data.bitrateKbps,
+      };
       ctx.streamRegistry.registerStream(
         ctx.connId,
         ctx.deviceId,
         streamId,
         'camera_stream',
-        {
-          cameraId: data.camera,
-          mimeType: data.mimeType,
-          intervalMs: data.intervalMs,
-          rotation: data.rotation,
-          torch: data.torch,
-          zoom: data.zoom,
-          width: data.width,
-          height: data.height,
-        },
+        streamMeta,
         link,
       );
       ctx.replyCommand(req.id ?? '', action === 'switch_camera' ? 'Camera switched' : 'Stream started');
       ctx.broadcastTyped('camera', action, {
         transferId: streamId,
-        cameraId: data.camera,
-        mimeType: data.mimeType,
-        intervalMs: data.intervalMs,
-        rotation: data.rotation,
-        torch: data.torch,
-        zoom: data.zoom,
+        ...streamMeta,
       });
+      return;
+    }
+
+    if (action === 'request_keyframe') {
+      ctx.replyCommand(req.id ?? '', 'Keyframe requested');
       return;
     }
 

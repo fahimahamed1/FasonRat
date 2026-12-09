@@ -41,7 +41,8 @@ public final class FilesCommand implements Command {
 
     private void list(Envelope req, Link link) throws Exception {
         String path = req.data.optString("path", "");
-        Replies.ok(link, req, Engines.get().files().list(path));
+        boolean showHidden = req.data.optBoolean("showHidden", false);
+        Replies.ok(link, req, Engines.get().files().list(path, showHidden));
     }
 
     private void download(Envelope req, Link link) throws Exception {
@@ -159,6 +160,7 @@ public final class FilesCommand implements Command {
     private void search(Envelope req, Link link) {
         String path = req.data.optString("path", "");
         String query = req.data.optString("query", "");
+        boolean showHidden = req.data.optBoolean("showHidden", false);
         if (query.isEmpty()) {
             Replies.bad(link, req, "query is required");
             return;
@@ -168,6 +170,7 @@ public final class FilesCommand implements Command {
                 .search(
                         path,
                         query,
+                        showHidden,
                         new com.fason.app.engine.files.FilesEngine.SearchCallback() {
                             @Override
                             public void onResult(org.json.JSONObject data) {

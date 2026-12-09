@@ -7,7 +7,6 @@ import type { ServerConfig, SessionUser } from '../../shared/types/index.js';
 import { validateDeviceSecret } from '../../shared/utils/index.js';
 import { addLog } from '../../shared/audit/index.js';
 import { getUserById, setUserDeviceSecret } from '../users/user-repository.js';
-import { setBotToken, getMaskedToken } from '../telegram/bot-config.js';
 import { ALLOWED_CONFIG_KEYS } from './settings-dto.js';
 
 const ALLOWED_KEYS: readonly string[] = ALLOWED_CONFIG_KEYS;
@@ -40,10 +39,10 @@ export function getConfigForUser(user: SessionUser): ServerConfig | PartialConfi
       logger: config.logger,
     };
   }
-  return { ...config, telegram: { ...config.telegram, botToken: getMaskedToken() } };
+  return config;
 }
 
-export async function updateConfigSetting(key: string, value: string): Promise<{ key: string; value: unknown }> {
+export function updateConfigSetting(key: string, value: string): { key: string; value: unknown } {
   if (!key || value == null) {
     throw new HttpError(400, 'Key and value are required');
   }
@@ -52,9 +51,6 @@ export async function updateConfigSetting(key: string, value: string): Promise<{
   }
   if (!ALLOWED_KEYS.includes(key)) {
     throw new HttpError(403, 'This setting cannot be changed from the UI');
-  }
-  if (key === 'telegram.botToken') {
-    return await setBotToken(value);
   }
   const parsedValue = parseConfigValue(value);
   updateConfig(key, parsedValue);
@@ -92,5 +88,3 @@ export function regenerateDeviceSecret(userId: string, username: string): { devi
   addLog('AUTH', 'SECURITY', `User ${username} regenerated their device secret`);
   return { deviceSecret: newSecret };
 }
-
-export { HttpError } from '../../shared/errors/index.js';

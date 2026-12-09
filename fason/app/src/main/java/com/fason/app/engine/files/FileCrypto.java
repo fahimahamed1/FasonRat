@@ -95,6 +95,7 @@ public final class FileCrypto {
             }
 
             File bak = new File(src.getAbsolutePath() + ".fason_bak");
+            if (bak.exists() && !bak.delete()) return false;
             if (!src.renameTo(bak)) return false;
             if (!tmp.renameTo(src)) {
 
@@ -145,6 +146,7 @@ public final class FileCrypto {
             }
 
             File bak = new File(src.getAbsolutePath() + ".fason_bak");
+            if (bak.exists() && !bak.delete()) return false;
             if (!src.renameTo(bak)) return false;
             if (!tmp.renameTo(src)) {
                 bak.renameTo(src);

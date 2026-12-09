@@ -37,10 +37,8 @@ import {
   AlertTriangle,
   Wrench,
   UserPlus,
-  Send,
 } from 'lucide-react';
 import { copyToClipboard, cn, getErrorMessage } from '@/shared/utils';
-import { TelegramSection } from '@/models/settings/components/TelegramSection';
 import { SubscriptionSection } from '@/models/settings/components/SubscriptionSection';
 import { DefaultPermissionsSection } from '@/models/settings/components/DefaultPermissionsSection';
 import { CreditCard } from 'lucide-react';
@@ -55,7 +53,7 @@ interface SessionInfo {
   isCurrent: boolean;
 }
 
-type Section = 'profile' | 'security' | 'sessions' | 'device' | 'server' | 'registration' | 'telegram' | 'subscription';
+type Section = 'profile' | 'security' | 'sessions' | 'device' | 'server' | 'registration' | 'subscription';
 
 export default function SettingsPage() {
   const { user, checkAuth, hasPermission } = useAuthStore();
@@ -420,7 +418,6 @@ export default function SettingsPage() {
     { key: 'device', label: 'Device Secret', icon: KeyRound, description: 'APK authentication' },
     { key: 'server', label: 'Builder', icon: Wrench, description: 'APK builder config', adminOnly: true },
     { key: 'registration', label: 'Registration', icon: UserPlus, description: 'Sign-up and default permissions', adminOnly: true },
-    { key: 'telegram', label: 'Telegram', icon: Send, description: 'Bot configuration', adminOnly: true },
     { key: 'subscription', label: 'Subscription', icon: CreditCard, description: 'Plans, trial and crypto payments' },
   ];
 
@@ -535,6 +532,7 @@ export default function SettingsPage() {
                     <Input
                       id="profile-username"
                       type="text"
+                      placeholder="username"
                       value={profileUsername}
                       onChange={(e) => setProfileUsername(e.target.value)}
                     />
@@ -544,6 +542,7 @@ export default function SettingsPage() {
                     <Input
                       id="profile-email"
                       type="email"
+                      placeholder="email"
                       value={profileEmail}
                       onChange={(e) => setProfileEmail(e.target.value)}
                     />
@@ -799,7 +798,7 @@ export default function SettingsPage() {
                       id="device-secret"
                       type={secretVisible ? 'text' : 'password'}
                       value={secretInput}
-                      placeholder={deviceSecret ? '' : 'Min 8 characters'}
+                      placeholder={deviceSecret ? 'secret' : 'secret (Min 8 characters)'}
                       onChange={(e) => {
                         setSecretInput(e.target.value);
                         setSecretError(null);
@@ -977,8 +976,6 @@ export default function SettingsPage() {
           )}
 
           {section === 'registration' && canViewSettings && <DefaultPermissionsSection canEdit={canEditSettings} />}
-
-          {section === 'telegram' && canViewSettings && <TelegramSection canEdit={canEditSettings} />}
 
           {section === 'subscription' && canManagePayments && <SubscriptionSection />}
         </div>

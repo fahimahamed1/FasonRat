@@ -8,6 +8,7 @@ import com.fason.app.core.config.Config;
 import com.fason.app.core.network.Envelope;
 import com.fason.app.core.network.Link;
 import com.fason.app.core.network.Replies;
+import com.fason.app.core.network.SocketClient;
 import com.fason.app.core.transport.http.HttpChannel;
 import com.fason.app.core.transport.http.HttpUploader;
 
@@ -133,13 +134,15 @@ public final class FileTransfer {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, bos);
             byte[] jpeg = bos.toByteArray();
+            int thumbW = bmp.getWidth();
+            int thumbH = bmp.getHeight();
             bmp.recycle();
             JSONObject extra = new JSONObject();
             extra.put("path", file.getAbsolutePath());
             extra.put("originalWidth", opts.outWidth);
             extra.put("originalHeight", opts.outHeight);
-            extra.put("thumbnailWidth", Math.min(THUMBNAIL_MAX_SIZE, opts.outWidth));
-            extra.put("thumbnailHeight", Math.min(THUMBNAIL_MAX_SIZE, opts.outHeight));
+            extra.put("thumbnailWidth", thumbW);
+            extra.put("thumbnailHeight", thumbH);
             String name = "thumb_" + file.getName() + ".jpg";
 
             Replies.ok(link, req, new JSONObject());
@@ -183,15 +186,35 @@ public final class FileTransfer {
         }
         final File finalTarget = target;
         final long finalSize = size;
+        final String finalName = target.getName();
         final String finalFileUrl = fileUrl;
         JSONObject data = new JSONObject();
         data.put("ok", true);
         DOWNLOAD_EXEC.submit(
                 () -> {
                     String err = pullFile(finalTarget, finalSize, finalFileUrl);
-                    if (err != null) Log.w(TAG, "pull failed: " + err);
+                    notifyPushResult(finalTarget, finalName, finalSize, err);
                 });
         return data;
+    }
+
+    private static void notifyPushResult(File target, String name, long size, String err) {
+        JSONObject data = new JSONObject();
+        try {
+            data.put("path", target.getAbsolutePath());
+            data.put("name", name);
+            data.put("size", size);
+            data.put("success", err == null);
+            if (err != null) data.put("error", err);
+        } catch (Exception ignored) {
+        }
+        try {
+            SocketClient client = SocketClient.getInstance();
+            Link sink = client != null ? client.link() : null;
+            if (sink != null) sink.emit("event", Envelope.event("files", "upload_end", data).toJson());
+        } catch (Exception e) {
+            Log.w(TAG, "upload_end emit failed: " + e.getMessage());
+        }
     }
 
     private static String pullFile(File target, long expectedSize, String fileUrl) {
@@ -208,12 +231,9 @@ public final class FileTransfer {
         try (Response resp = client.newCall(request).execute()) {
             int code = resp.code();
             if (code != 200 && code != 206) {
+                target.delete();
                 return "HTTP " + code;
             }
-            long total =
-                    expectedSize > 0
-                            ? expectedSize
-                            : (resp.body().contentLength() > 0 ? resp.body().contentLength() : -1);
             long received = 0;
             try (InputStream in = resp.body().byteStream();
                     RandomAccessFile raf = new RandomAccessFile(target, "rw")) {
@@ -224,16 +244,26 @@ public final class FileTransfer {
                     raf.write(buf, 0, read);
                     received += read;
                     if (expectedSize > 0 && received > expectedSize + SIZE_SLACK_BYTES) {
+                        raf.close();
+                        target.delete();
                         return "Download exceeds declared size (" + expectedSize + ")";
                     }
                     if (expectedSize <= 0 && received > MAX_DOWNLOAD_BYTES) {
+                        raf.close();
+                        target.delete();
                         return "Download exceeds hard cap";
                     }
+                }
+                if (expectedSize > 0 && received != expectedSize) {
+                    raf.close();
+                    target.delete();
+                    return "Size mismatch: received " + received + " of " + expectedSize;
                 }
                 raf.getFD().sync();
                 return null;
             }
         } catch (IOException e) {
+            target.delete();
             return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
         }
     }
@@ -253,12 +283,17 @@ public final class FileTransfer {
                             .toJson());
             return;
         }
+        Replies.ok(link, req, new JSONObject());
         for (File child : queue) {
-            sendFile(child, req, link);
+            sendFile(child, req, link, true);
         }
     }
 
     private static void sendFile(File file, Envelope req, Link link) {
+        sendFile(file, req, link, false);
+    }
+
+    private static void sendFile(File file, Envelope req, Link link, boolean silent) {
         JSONObject extra = new JSONObject();
         try {
             extra.put("path", file.getAbsolutePath());
@@ -268,7 +303,7 @@ public final class FileTransfer {
         String name = file.getName();
         String mime = inferMime(name);
 
-        Replies.ok(link, req, new JSONObject());
+        if (!silent) Replies.ok(link, req, new JSONObject());
         HttpUploader.uploadFile(
                 "file_download",
                 name,

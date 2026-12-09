@@ -1215,7 +1215,7 @@ function TemplateInput({ onAdd }: { onAdd: (text: string) => void }) {
   return (
     <div className="flex gap-1.5">
       <Input
-        placeholder="New template text..."
+        placeholder="New template"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -1363,7 +1363,7 @@ function SettingsDialog({
               <Bell className="h-3 w-3" /> Keyword Alerts ({settings.keywordAlerts.length})
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Shows a toast when an SMS contains one of these keywords.
+              Shows a toast when an SMS matches a keyword.
             </p>
             {settings.keywordAlerts.length > 0 && (
               <div className="flex flex-wrap gap-1">
@@ -1383,7 +1383,7 @@ function SettingsDialog({
             )}
             <div className="flex gap-1.5">
               <Input
-                placeholder="Add keyword..."
+                placeholder="keyword"
                 value={newKeyword}
                 onChange={(e) => setNewKeyword(e.target.value)}
                 onKeyDown={(e) => {
@@ -1418,7 +1418,7 @@ function SettingsDialog({
               <Shield className="h-3 w-3" /> Blocklist ({settings.blocklist.length})
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Hides SMS from these numbers in the panel, matched on the last 9 digits.
+              Hides SMS from matching numbers.
             </p>
             {settings.blocklist.length > 0 && (
               <div className="flex flex-wrap gap-1">
@@ -1438,7 +1438,7 @@ function SettingsDialog({
             )}
             <div className="flex gap-1.5">
               <Input
-                placeholder="Add number to block..."
+                placeholder="number"
                 value={newBlocked}
                 onChange={(e) => setNewBlocked(e.target.value)}
                 onKeyDown={(e) => {
@@ -1473,7 +1473,7 @@ function SettingsDialog({
               <Forward className="h-3 w-3" /> Forwarding
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Sends incoming SMS to a webhook or phone number, through the device.
+              Forwards incoming SMS to a webhook or phone number.
             </p>
             <label className="flex items-center gap-2 text-xs cursor-pointer">
               <input
@@ -1485,7 +1485,7 @@ function SettingsDialog({
               Enable forwarding
             </label>
             <Input
-              placeholder="https://"
+              placeholder="webhook"
               value={settings.forwarding.webhookUrl}
               onChange={(e) => onUpdateForwarding({ webhookUrl: e.target.value })}
               className="h-8 text-xs font-mono"

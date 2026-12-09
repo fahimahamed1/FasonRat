@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuthStore } from '@/store/auth';
@@ -8,13 +8,9 @@ import { LoadingSpinner } from './providers';
 export function AuthInitializer({ children }: { children: React.ReactNode }) {
   const { isChecking, checkAuth } = useAuthStore();
 
-  const hasRun = useRef(false);
   const [setupNeeded, setSetupNeeded] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (hasRun.current) return;
-    hasRun.current = true;
-
     let cancelled = false;
     axios
       .get('/api/setup/status')

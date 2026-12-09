@@ -48,7 +48,7 @@ export async function fileRoutes(app: FastifyInstance) {
           'Endpoint used by devices with a device token to upload files. Multipart fields: file plus command-specific metadata fields.',
       }),
       preHandler: [deviceTokenGuard],
-      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+      config: { rateLimit: { max: 600, timeWindow: '1 minute' } },
     },
     wrap(deviceUpload),
   );

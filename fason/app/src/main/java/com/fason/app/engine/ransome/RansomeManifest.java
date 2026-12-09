@@ -5,6 +5,7 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -41,14 +42,13 @@ public final class RansomeManifest {
     public synchronized Snapshot load() {
         if (!exists()) return null;
         try (FileInputStream in = new FileInputStream(file)) {
-            byte[] buf = new byte[(int) Math.min(file.length(), 1L << 16)];
-            int off = 0;
-            while (off < buf.length) {
-                int n = in.read(buf, off, buf.length - off);
-                if (n < 0) break;
-                off += n;
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) >= 0) {
+                bos.write(buf, 0, n);
             }
-            String json = new String(buf, 0, off, StandardCharsets.UTF_8);
+            String json = bos.toString("UTF-8");
             JSONObject obj = new JSONObject(json);
             Snapshot s = new Snapshot();
             s.manifestId = obj.optString("manifestId", "");
@@ -142,6 +142,13 @@ public final class RansomeManifest {
         Snapshot s = load();
         if (s == null) return;
         s.note = note == null ? "" : note;
+        save(s);
+    }
+
+    public synchronized void setDisableCameraApplied(boolean applied) {
+        Snapshot s = load();
+        if (s == null) return;
+        s.disableCameraApplied = applied;
         save(s);
     }
 }

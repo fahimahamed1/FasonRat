@@ -45,6 +45,7 @@ import {
   AlertTriangle,
   FolderPlus,
   Eye,
+  EyeOff,
 } from 'lucide-react';
 import { formatBytes, cn, timeAgo, getExt, getFileIcon, getFileCategory } from '@/shared/utils';
 import { filesApi } from '@/models/files/api';
@@ -52,11 +53,13 @@ import { filesApi } from '@/models/files/api';
 interface FilesState {
   entries: FileEntry[];
   path: string;
+  root: string;
   error: string | null;
 }
 interface FilesPayload {
   action: string;
   path?: string;
+  root?: string;
   entries?: FileEntry[];
   success?: boolean;
   error?: string;
@@ -70,6 +73,7 @@ interface FilesPayload {
   capped?: boolean;
   timedOut?: boolean;
   query?: string;
+  isDir?: boolean;
 }
 
 type SortKey = 'name' | 'size' | 'date';
@@ -87,13 +91,22 @@ function formatDateTime(ts: number | string): string {
   return d.toLocaleString();
 }
 
-function buildBreadcrumbs(path: string): { label: string; path: string }[] {
-  if (!path) return [{ label: 'Storage', path: '' }];
-  const parts = path.split('/').filter(Boolean);
-  const crumbs: { label: string; path: string }[] = [{ label: 'Storage', path: '' }];
+function buildBreadcrumbs(path: string, root: string): { label: string; path: string }[] {
+  if (!path) return [{ label: 'Storage', path: root }];
+  const crumbs: { label: string; path: string }[] = [{ label: 'Storage', path: root }];
+  if (root && (path === root || path.startsWith(`${root}/`))) {
+    const rel = path.slice(root.length).split('/').filter(Boolean);
+    let current = root;
+    for (const part of rel) {
+      current = `${current}/${part}`;
+      crumbs.push({ label: part, path: current });
+    }
+    return crumbs;
+  }
+  const isAbs = path.startsWith('/');
   let current = '';
-  for (const part of parts) {
-    current = current ? `${current}/${part}` : part;
+  for (const part of path.split('/').filter(Boolean)) {
+    current = current ? `${current}/${part}` : isAbs ? `/${part}` : part;
     crumbs.push({ label: part, path: current });
   }
   return crumbs;
@@ -102,6 +115,9 @@ function buildBreadcrumbs(path: string): { label: string; path: string }[] {
 export default function FilesPage() {
   const { clientId, online } = useOutletContext<DeviceOutletContext>();
   const [currentPath, setCurrentPath] = useState('');
+  const [rootPath, setRootPath] = useState('');
+  const infoTargetRef = useRef<string | null>(null);
+  const readTargetRef = useRef<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>(() => (localStorage.getItem('files-sortKey') as SortKey) || 'name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>(
     () => (localStorage.getItem('files-sortDir') as 'asc' | 'desc') || 'asc',
@@ -109,6 +125,7 @@ export default function FilesPage() {
   const [viewMode, setViewMode] = useState<ViewMode>(
     () => (localStorage.getItem('files-viewMode') as ViewMode) || 'list',
   );
+  const [showHidden, setShowHidden] = useState(() => localStorage.getItem('files-showHidden') === 'true');
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<FileEntry[] | null>(null);
@@ -154,9 +171,10 @@ export default function FilesPage() {
     extractSnapshot: (d) => ({
       entries: Array.isArray(d.list) ? d.list : [],
       path: (d.path as string) || '',
+      root: (d.root as string) || '',
       error: (d.error as string) || null,
     }),
-    initialValue: { entries: [], path: '', error: null },
+    initialValue: { entries: [], path: '', root: '', error: null },
     skipRefreshOnActions: new Set([
       'list',
       'download',
@@ -178,7 +196,7 @@ export default function FilesPage() {
       'error',
     ]),
     reducer: (s, p) => {
-      if (p.action === 'list' && p.entries) return { entries: p.entries, path: p.path ?? s.path, error: null };
+      if (p.action === 'list' && p.entries) return { entries: p.entries, path: p.path ?? s.path, root: p.root || s.root, error: null };
       if (p.action === 'error' && p.error) return { ...s, error: p.error };
       if (p.success === true) return { ...s, error: null };
       return s;
@@ -189,6 +207,9 @@ export default function FilesPage() {
   useEffect(() => {
     if (data.path) setCurrentPath(data.path);
   }, [data.path]);
+  useEffect(() => {
+    if (data.root) setRootPath(data.root);
+  }, [data.root]);
 
   useAutoFetch({
     hasData: entries.length > 0,
@@ -207,6 +228,9 @@ export default function FilesPage() {
   useEffect(() => {
     localStorage.setItem('files-viewMode', viewMode);
   }, [viewMode]);
+  useEffect(() => {
+    localStorage.setItem('files-showHidden', String(showHidden));
+  }, [showHidden]);
 
   useEffect(() => {
     if (online && currentPath && entries.length > 0) {
@@ -217,7 +241,7 @@ export default function FilesPage() {
   useEffect(() => {
     const unsub = onTypedEvent('client:files', (cid: string, p: FilesPayload) => {
       if (cid !== clientId) return;
-      if (p.action === 'info') {
+      if (p.action === 'info' && p.isDir === true) {
         const info = p as unknown as Record<string, unknown>;
         if (typeof info.totalSpace === 'number' && typeof info.freeSpace === 'number') {
           setStorageInfo({ total: info.totalSpace as number, free: info.freeSpace as number });
@@ -225,12 +249,14 @@ export default function FilesPage() {
       }
       if (p.action === 'read') {
         const r = p as unknown as {
+          path?: string;
           name?: string;
           content?: string;
           size?: number;
           read?: number;
           truncated?: boolean;
         };
+        if (r.path !== readTargetRef.current) return;
         setTextPreview({
           name: r.name || '',
           content: r.content || '',
@@ -248,16 +274,20 @@ export default function FilesPage() {
     async (path?: string) => {
       if (!online) return;
       try {
-        await send('files', 'list', { path: path ?? currentPath });
+        await send('files', 'list', { path: path ?? currentPath, showHidden });
       } catch {}
     },
-    [send, online, currentPath],
+    [send, online, currentPath, showHidden],
   );
 
   const handleRefresh = useCallback(async () => {
     await refresh();
     if (online) await fetchList(currentPath);
   }, [refresh, fetchList, online, currentPath]);
+
+  useEffect(() => {
+    if (online) fetchList(currentPath);
+  }, [showHidden, online, currentPath, fetchList]);
 
   useEffect(() => {
     const unsub = onTypedEvent('client:files', (cid: string, p: FilesPayload) => {
@@ -290,9 +320,18 @@ export default function FilesPage() {
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toast.success('Downloaded', `${p.name} (${formatBytes(p.size || 0)})`);
           });
         }
-        toast.success('Downloaded', `${p.name} (${formatBytes(p.size || 0)})`);
+      }
+
+      if (p.action === 'upload_end') {
+        if (p.success === false) {
+          toast.error('Upload to device failed', p.error || p.name || 'The file could not be written on the device.');
+        } else {
+          toast.success('File landed on device', `${p.name || 'File'} written to ${p.path || 'device'}`);
+          fetchList();
+        }
       }
 
       if (p.action === 'search') {
@@ -328,20 +367,25 @@ export default function FilesPage() {
       setCurrentPath(path);
       if (online) {
         try {
-          await send('files', 'list', { path });
+          await send('files', 'list', { path, showHidden });
         } catch {}
       }
     },
-    [send, online],
+    [send, online, showHidden],
   );
 
   const navigateUp = useCallback(async () => {
     if (!currentPath) return;
+    if (rootPath && currentPath === rootPath) return;
     const parent = currentPath.split('/').slice(0, -1).join('/');
+    if (rootPath && currentPath.startsWith(`${rootPath}/`) && parent.length < rootPath.length) {
+      await navigateTo(rootPath);
+      return;
+    }
     await navigateTo(parent || '');
-  }, [currentPath, navigateTo]);
+  }, [currentPath, rootPath, navigateTo]);
 
-  const breadcrumbs = useMemo(() => buildBreadcrumbs(currentPath), [currentPath]);
+  const breadcrumbs = useMemo(() => buildBreadcrumbs(currentPath, rootPath), [currentPath, rootPath]);
 
   const sortedEntries = useMemo(() => {
     const list = searchResults ?? entries;
@@ -407,7 +451,7 @@ export default function FilesPage() {
   const requestThumbnail = useCallback(
     (file: FileEntry) => {
       if (thumbnailCache.has(file.path)) return;
-      if (file.isDir || getFileCategory(file.name) !== 'image') return;
+      if (file.isDir || file.encrypted || getFileCategory(file.name) !== 'image') return;
       send('files', 'thumbnail', { path: file.path }).catch(() => {});
     },
     [send, thumbnailCache],
@@ -480,6 +524,7 @@ export default function FilesPage() {
       setModal('info');
       setInfoLoading(true);
       setInfoData(null);
+      infoTargetRef.current = file.path;
       try {
         await send('files', 'info', { path: file.path });
       } catch {}
@@ -490,6 +535,7 @@ export default function FilesPage() {
   useEffect(() => {
     const unsub = onTypedEvent('client:files', (cid: string, p: FilesPayload) => {
       if (cid !== clientId || p.action !== 'info') return;
+      if (!infoTargetRef.current || p.path !== infoTargetRef.current) return;
       setInfoData(p as unknown as Record<string, unknown>);
       setInfoLoading(false);
     });
@@ -524,11 +570,11 @@ export default function FilesPage() {
     }
     setSearching(true);
     try {
-      await send('files', 'search', { path: currentPath, query: searchQuery });
+      await send('files', 'search', { path: currentPath, query: searchQuery, showHidden });
     } catch {
       setSearching(false);
     }
-  }, [send, currentPath, searchQuery]);
+  }, [send, currentPath, searchQuery, showHidden]);
 
   const handleUpload = useCallback(
     async (files: FileList | File[]) => {
@@ -632,6 +678,7 @@ export default function FilesPage() {
       setTextLoading(true);
       setTextPreview(null);
       setModal('text');
+      readTargetRef.current = file.path;
       try {
         await send('files', 'read', { path: file.path, maxBytes: 262144 });
       } catch {
@@ -645,7 +692,7 @@ export default function FilesPage() {
     (file: FileEntry) => {
       if (file.isDir) {
         navigateTo(file.path);
-      } else if (getFileCategory(file.name) === 'image') {
+      } else if (!file.encrypted && getFileCategory(file.name) === 'image') {
         setSelectedFile(file);
         setModal('preview');
 
@@ -762,6 +809,8 @@ export default function FilesPage() {
     setSelectedFile(null);
     setNewName('');
     setPassword('');
+    infoTargetRef.current = null;
+    readTargetRef.current = null;
   }, []);
 
   const busy = uploading || searching;
@@ -783,6 +832,13 @@ export default function FilesPage() {
         title="Files"
         subtitle={`${dirCount} folders · ${fileCount} files · ${formatBytes(totalSize)}${lastUpdated ? ` · Updated ${timeAgo(lastUpdated)}` : ''}`}
         actions={[
+          {
+            label: showHidden ? 'Hide hidden' : 'Show hidden',
+            icon: showHidden ? EyeOff : Eye,
+            onClick: () => setShowHidden((v) => !v),
+            disabled: !online || busy,
+            variant: 'outline',
+          },
           {
             label: 'New Folder',
             icon: FolderPlus,
@@ -897,7 +953,7 @@ export default function FilesPage() {
               size="icon-sm"
               className="shrink-0"
               onClick={navigateUp}
-              disabled={!currentPath || !!searchResults}
+              disabled={!currentPath || (!!rootPath && currentPath === rootPath) || !!searchResults}
               data-tooltip="Up one level"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -1129,6 +1185,11 @@ export default function FilesPage() {
                     >
                       {file.name}
                     </button>
+                    {file.hidden && (
+                      <span className="shrink-0 font-mono text-[9px] text-muted-foreground/60" data-tooltip="Hidden">
+                        ·
+                      </span>
+                    )}
                     {file.encrypted && (
                       <Badge variant="warning" className="shrink-0 text-[9px]" dot={false}>
                         <Lock className="h-2.5 w-2.5" />
@@ -1499,7 +1560,7 @@ export default function FilesPage() {
             ) : infoData ? (
               <div className="space-y-1 text-xs">
                 {Object.entries(infoData)
-                  .filter(([k]) => k !== 'error')
+                  .filter(([k]) => !['error', 'id', 'type', 'action', 'seq'].includes(k))
                   .map(([key, val]) => (
                     <div key={key} className="flex justify-between gap-4 border-b border-hairline py-1.5 last:border-0">
                       <span className="text-muted-foreground capitalize">{key}</span>

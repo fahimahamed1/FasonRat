@@ -240,8 +240,13 @@ function reduceRansome(state: RansomeState, payload: RansomePayload): RansomeSta
         },
       };
     case 'error':
-      dedupedToast(stableKey('err', payload.message), () => toast.error('Ransome error', payload.message ?? 'unknown'));
-      return { ...state, status: { ...status, state: 'failed', error: payload.message } };
+      dedupedToast(stableKey('err', payload.message ?? payload.error), () =>
+        toast.error('Ransome error', payload.message ?? payload.error ?? 'unknown'),
+      );
+      return {
+        ...state,
+        status: { ...status, state: 'failed', error: payload.message ?? payload.error ?? null },
+      };
     default:
       return state;
   }

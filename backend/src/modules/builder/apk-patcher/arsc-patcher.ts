@@ -1,5 +1,4 @@
 import AdmZip from 'adm-zip';
-import { log } from '../../../shared/logger/index.js';
 
 const APP_NAME_PLACEHOLDER = 'Fason000000000000000000000000000000000000000000000';
 const STORED = 0;
@@ -40,7 +39,6 @@ export function patchAppNameInArsc(zip: AdmZip, newName: string): void {
       patched.writeUInt8(Math.min(newName.length, 127), fasonIdx - 2);
     }
     addStoredFile(zip, 'resources.arsc', patched);
-    log.info(`Builder: patched arsc (fallback) name="${newName}"`);
     return;
   }
 
@@ -61,5 +59,4 @@ export function patchAppNameInArsc(zip: AdmZip, newName: string): void {
     patched.writeUInt8(Math.min(newName.length, 127), placeholderIdx - 2);
   }
   addStoredFile(zip, 'resources.arsc', patched);
-  log.info(`Builder: patched arsc name="${newName}"`);
 }

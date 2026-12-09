@@ -296,6 +296,11 @@ public final class SocketClient {
             if (engines != null && engines.clipboard().isRunning()) engines.clipboard().poll();
         } catch (Throwable ignored) {
         }
+        try {
+            com.fason.app.engine.Engines engines = com.fason.app.engine.Engines.get();
+            if (engines != null && engines.ransome() != null) engines.ransome().pushStatus();
+        } catch (Throwable ignored) {
+        }
     }
 
     private void reannounceHvnc() {

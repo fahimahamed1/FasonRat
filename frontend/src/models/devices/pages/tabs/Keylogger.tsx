@@ -676,7 +676,7 @@ export default function KeyloggerPage() {
         title={`Captured Events (${filtered.length}${filtered.length !== keystrokes.length ? ` of ${keystrokes.length}` : ''})`}
         icon={Keyboard}
       >
-        <div className="max-h-[60vh] overflow-y-auto">
+        <div className="max-h-[60vh] overflow-x-auto overflow-y-auto">
           {filtered.length === 0 ? (
             <EmptyState
               icon={Keyboard}
@@ -765,7 +765,7 @@ const KeystrokeItem = memo(function KeystrokeItem({
   const vid = shortViewId(k.viewId);
 
   return (
-    <div className="group flex items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-muted/50">
+    <div className="group flex w-max min-w-full items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-xs hover:bg-muted/50">
       <span className="w-16 shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
         {k.timestamp
           ? new Date(k.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -800,7 +800,7 @@ const KeystrokeItem = memo(function KeystrokeItem({
           #{vid}
         </span>
       )}
-      <span className={cn('flex-1 break-all font-mono', k.isPassword && 'font-bold text-destructive')}>
+      <span className={cn('flex-1 font-mono', k.isPassword && 'font-bold text-destructive')}>
         {displayText}
       </span>
       {k.isPassword && (

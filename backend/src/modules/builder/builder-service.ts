@@ -63,7 +63,6 @@ export function setProgress(
   if (builderUserId) {
     buildState.progress.set(builderUserId, progress);
   }
-  log.info(`Builder: ${step}: ${message}${error ? ` (Error: ${error})` : ''}`);
 }
 
 export function sanitizeFileName(name: string): string {
@@ -90,6 +89,7 @@ export async function buildApkAsync(
   let buildDir: string | null = null;
   let currentStep = 'init';
   const buildId = startBuildRecord(builderUser.userId, serverUrl, homePageUrl, appName);
+  log.info(`Builder: build started for ${builderUser.username}`);
 
   const cancellation = { cancelled: false };
   buildCancellations.set(builderUser.userId, cancellation);
@@ -114,7 +114,6 @@ export async function buildApkAsync(
       .getEntries()
       .filter((e: { entryName: string }) => /^META-INF\//.test(e.entryName) && /\.(SF|RSA|MF|DSA)$/i.test(e.entryName));
     for (const e of sigEntries) zip.deleteFile(e.entryName);
-    log.info(`Builder: removed ${sigEntries.length} META-INF signature entries`);
 
     if (cancelled()) throw new Error('Build cancelled (timed out)');
     setProgress(
@@ -128,16 +127,13 @@ export async function buildApkAsync(
     const deviceSecret = getOrCreateUserDeviceSecret(builderUser.userId);
     const configProps = `server_url=${serverUrl}\nhome_page_url=${homePageUrl}\ndevice_secret=${deviceSecret}\n`;
     addStoredFile(zip, 'assets/config.properties', Buffer.from(configProps, 'utf-8'));
-    log.info(`Builder: config written for ${builderUser.username}`);
 
     setProgress(currentStep, 'Patching app name', false, null, appName, builderUser.userId);
     patchAppNameInArsc(zip, appName);
-    log.info(`Builder: app name patched: ${appName}`);
 
     if (iconBuffer) {
       setProgress(currentStep, 'Replacing icons', false, null, appName, builderUser.userId);
       await replaceIconsInApk(zip, iconBuffer);
-      log.info('Builder: icons replaced');
     }
 
     if (cancelled()) throw new Error('Build cancelled (timed out)');
@@ -154,7 +150,7 @@ export async function buildApkAsync(
 
     const { storagePath, sha256 } = commitApk(outputApk, builderUser.userId);
     const fileSize = fs.statSync(storagePath).size;
-    log.info(`Builder: APK signed (${(fileSize / 1024 / 1024).toFixed(2)} MB), sha256=${sha256.slice(0, 12)}...`);
+    log.info(`Builder: build completed for ${builderUser.username} (${(fileSize / 1024 / 1024).toFixed(2)} MB)`);
     try {
       saveBuildRecord(builderUser.userId, buildId, { serverUrl, homePageUrl, appName, storagePath, fileSize, sha256 });
     } catch (err) {

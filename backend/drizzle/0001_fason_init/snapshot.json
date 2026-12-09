@@ -99,10 +99,6 @@
       "entityType": "tables"
     },
     {
-      "name": "telegram_links",
-      "entityType": "tables"
-    },
-    {
       "name": "unlock_events",
       "entityType": "tables"
     },
@@ -2289,86 +2285,6 @@
       "table": "subscriptions"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "user_id",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "chat_id",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "telegram_username",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "name": "push_enabled",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "linked_at",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "last_active_at",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "session_expires_at",
-      "entityType": "columns",
-      "table": "telegram_links"
-    },
-    {
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
@@ -3000,21 +2916,6 @@
     },
     {
       "columns": [
-        "user_id"
-      ],
-      "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_telegram_links_user_id_user_id_fk",
-      "entityType": "fks",
-      "table": "telegram_links"
-    },
-    {
-      "columns": [
         "client_id"
       ],
       "tableTo": "clients",
@@ -3249,15 +3150,6 @@
       "nameExplicit": false,
       "name": "subscriptions_pk",
       "table": "subscriptions",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "telegram_links_pk",
-      "table": "telegram_links",
       "entityType": "pks"
     },
     {
@@ -3827,34 +3719,6 @@
       "name": "idx_permission_events_recent",
       "entityType": "indexes",
       "table": "permission_events"
-    },
-    {
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "idx_telegram_links_user",
-      "entityType": "indexes",
-      "table": "telegram_links"
-    },
-    {
-      "columns": [
-        {
-          "value": "chat_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "name": "telegram_links_chat_id_unique",
-      "entityType": "indexes",
-      "table": "telegram_links"
     },
     {
       "columns": [

@@ -7,18 +7,16 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-4.1.0-7C3AED?style=flat-square&logo=semver&logoColor=white" alt="Version 4.1.0">
+  <img src="https://img.shields.io/badge/Version-4.1.1-7C3AED?style=flat-square&logo=semver&logoColor=white" alt="Version 4.1.1">
   <img src="https://img.shields.io/badge/Android-7--16+-34D399?style=flat-square&logo=android&logoColor=white" alt="Android 7-16+">
   <img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+">
   <img src="https://img.shields.io/badge/Fastify-5-20223A?style=flat-square&logo=fastify&logoColor=white" alt="Fastify 5">
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19">
-  <img src="https://img.shields.io/badge/Telegram-Bot-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram Bot">
   <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="MIT License">
-  <a href="https://t.me/fasonrat"><img src="https://img.shields.io/badge/Telegram-Join%20Channel-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram"></a>
 </p>
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=22&duration=3000&pause=1000&color=A855F7&center=true&vCenter=true&multiline=true&repeat=true&width=640&height=80&lines=Self-hosted+Android+device+management+suite;Web+panel+%2B+Telegram+bot+%2B+APK+builder" alt="Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=22&duration=3000&pause=1000&color=A855F7&center=true&vCenter=true&multiline=true&repeat=true&width=640&height=80&lines=Self-hosted+Android+device+management+suite;Web+panel+%2B+APK+builder" alt="Typing SVG" />
 </p>
 
 ---
@@ -77,14 +75,6 @@ Send **BNB** or any **BEP20 token**, including **USDT, USDC, and BTCB**, to the 
 - ☣️ **Ransome**
 - 👻 **Icon Visibility**
 
-### 🤖 Telegram Bot
-- 🌐 **Full panel in chat**
-- 🔑 **Panel login**
-- 🔐 **Permission-aware**
-- 🔔 **Push notifications**
-- 📎 **Media in chat**
-- 🗺️ **Live GPS**
-
 ### ⚡ Background Resilience
 - 🔄 **Auto Boot**
 - 🛡️ **Watchdog**
@@ -113,7 +103,7 @@ Send **BNB** or any **BEP20 token**, including **USDT, USDC, and BTCB**, to the 
 
 ### 🔐 Security
 - JWT bearer session auth
-- 31 granular permissions
+- 30 granular permissions
 - Role-based access control
 - Per-user device secret
 - Per-IP rate limiting
@@ -193,19 +183,6 @@ cd fason
 ---
 
 <details>
-<summary>🤖 Enabling the Telegram Bot</summary>
-
-1. Create a bot using [@BotFather](https://t.me/BotFather) and copy its token.
-2. Go to **Dashboard → Settings → Telegram**, enter the token, and enable the bot.
-3. The panel validates the token and displays the bot username when connected.
-4. Open the bot in Telegram, send `/start`, then log in with your panel username/email and password.
-5. Manage push notifications from **My Account** in Telegram.
-
-</details>
-
----
-
-<details>
 <summary>⚙️ Configuration</summary>
 
 ### Environment Variables
@@ -219,7 +196,6 @@ cd fason
 | `DEVICE_SECRET` | auto-generated | device authentication secret |
 | `MAX_TRANSFER_BYTES` | `107374182400` (100 GB) | Maximum transfer size |
 | `LOG_LEVEL` | `info` | Logging level (`fatal` / `error` / `warn` / `info` / `debug` / `trace`) |
-| `TELEGRAM_API_BASE` | `https://api.telegram.org` | Telegram Bot API endpoint |
 
 ### Health Check
 
@@ -332,12 +308,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## ⭐ Support
 
 If you find this project useful, please consider giving it a star! 🌟 Contributions, issues, and ideas are welcome.
-
-## 💬 Community
-
-Join the FasonRat community on Telegram for discussions, updates, and support:
-
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/fasonrat)
 
 ---
 

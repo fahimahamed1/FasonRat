@@ -24,6 +24,8 @@ public final class UnlockEngine {
     private static final long POST_SUBMIT_DELAY_MS = 1500;
     private static final long WAKE_DELAY_MS = 600;
     private static final long LOCK_VERIFY_DELAY_MS = 600;
+    private static final int LOCK_VERIFY_POLLS = 4;
+    private static final long LOCK_VERIFY_POLL_MS = 500;
     private static final int MAX_ATTEMPTS = 2;
     private static final int UNLOCK_THREAD_TIMEOUT_MS = 20_000;
 
@@ -215,6 +217,7 @@ public final class UnlockEngine {
                         activeUnlockThread = null;
                         releaseWakeLock();
                         unlockInProgress.set(false);
+                        cachedLockScreenType = null;
                     }
                 });
     }
@@ -237,6 +240,12 @@ public final class UnlockEngine {
                         }
                         sleep(LOCK_VERIFY_DELAY_MS);
                         boolean actuallyLocked = isLocked();
+                        for (int poll = 0;
+                                poll < LOCK_VERIFY_POLLS && actionOk && !actuallyLocked;
+                                poll++) {
+                            sleep(LOCK_VERIFY_POLL_MS);
+                            actuallyLocked = isLocked();
+                        }
                         String outcome = (actionOk && actuallyLocked) ? "locked" : "lock_failed";
                         String message =
                                 actionOk

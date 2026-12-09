@@ -6,6 +6,7 @@ export const files: PageHandler = (id, client) => {
   return {
     list: getState<unknown[]>(id, 'files') ?? [],
     path: client.currentPath,
+    root: getState<string>(id, 'files_root') ?? null,
     error: fileError?.error ?? null,
   };
 };

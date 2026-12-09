@@ -90,7 +90,9 @@ public final class HttpUploader {
         if (mimeType == null || mimeType.isEmpty()) mimeType = "application/octet-stream";
 
         long backoff = INITIAL_BACKOFF_MS;
+        int attemptsMade = 0;
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            attemptsMade = attempt + 1;
             if (attempt > 0) {
                 try {
                     Thread.sleep(backoff);
@@ -159,7 +161,7 @@ public final class HttpUploader {
                 link,
                 callback,
                 "UPLOAD_FAILED",
-                "Upload failed after " + MAX_ATTEMPTS + " attempts");
+                "Upload failed after " + attemptsMade + " attempts");
     }
 
     private static long parseFileId(String responseBody) {

@@ -78,68 +78,8 @@ public final class KeystrokeStore extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-
-        if (oldVersion < 2) {
-            try {
-                db.execSQL(
-                        "ALTER TABLE "
-                                + TABLE
-                                + " ADD COLUMN "
-                                + COL_EVENT_TYPE
-                                + " TEXT NOT NULL DEFAULT 'text'");
-            } catch (Exception e) {
-                Log.w(TAG, "Migration v1->v2 failed (column may already exist)", e);
-            }
-        }
-
-        if (oldVersion < 3) {
-            try {
-                db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS "
-                                + IDX_TIMESTAMP
-                                + " ON "
-                                + TABLE
-                                + "("
-                                + COL_TIMESTAMP
-                                + ")");
-                db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS "
-                                + IDX_SYNCED
-                                + " ON "
-                                + TABLE
-                                + "("
-                                + COL_SYNCED
-                                + ")");
-                db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS "
-                                + IDX_TYPE
-                                + " ON "
-                                + TABLE
-                                + "("
-                                + COL_EVENT_TYPE
-                                + ")");
-            } catch (Exception e) {
-                Log.w(TAG, "Migration v2->v3 failed", e);
-            }
-        }
-
-        if (oldVersion < 4) {
-            try {
-                db.execSQL(
-                        "ALTER TABLE "
-                                + TABLE
-                                + " ADD COLUMN "
-                                + COL_INPUT_TYPE
-                                + " INTEGER NOT NULL DEFAULT 0");
-            } catch (Exception e) {
-                Log.w(TAG, "Migration v3->v4 (input_type) failed (column may already exist)", e);
-            }
-            try {
-                db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN " + COL_VIEW_ID + " TEXT");
-            } catch (Exception e) {
-                Log.w(TAG, "Migration v3->v4 (view_id) failed (column may already exist)", e);
-            }
-        }
+        db.execSQL("DROP TABLE IF EXISTS " + TABLE);
+        onCreate(db);
     }
 
     public long insert(

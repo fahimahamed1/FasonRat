@@ -1124,7 +1124,7 @@ export default function ContactsPage() {
               {selected?.contactId != null && (
                 <div className="space-y-2">
                   <div className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">
-                    Tags (panel-side)
+                    Tags
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {getTags(selected.contactId).length === 0 && (

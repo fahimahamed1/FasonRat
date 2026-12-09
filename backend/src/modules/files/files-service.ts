@@ -10,7 +10,7 @@ import { parseRangeHeader } from '../../shared/utils/index.js';
 import { socketService } from '../../core/socket/socket-service.js';
 import { getRequestUser } from '../../core/auth/index.js';
 import { statObject, writeBufferObject, removeObjects } from '../../core/storage/index.js';
-import { addClientFile } from '../devices/file-repository.js';
+import { addClientFileSafe, findFileBySha256 } from '../devices/file-repository.js';
 import { canAccessDevice as canAccessDeviceSvc } from '../devices/device-service.js';
 
 export { canAccessDeviceSvc as canAccessDevice };
@@ -127,20 +127,26 @@ export async function pushFile(
   }
 
   let fileId: number;
-  try {
-    fileId = addClientFile(
-      clientId,
-      'upload',
-      fileName,
-      'application/octet-stream',
-      stored.storagePath,
-      actualSize,
-      stored.sha256,
-    );
-  } catch (err: unknown) {
-    log.error(`Push row insert failed for ${clientId}: ${errMsg(err)}`);
+  const existingUpload = findFileBySha256(clientId, stored.sha256, 'upload');
+  if (existingUpload != null) {
     removeObjects([stored.storagePath]);
-    throw new HttpError(500, 'Failed to record pushed file');
+    fileId = existingUpload;
+  } else {
+    try {
+      fileId = addClientFileSafe(
+        clientId,
+        'upload',
+        fileName,
+        'application/octet-stream',
+        stored.storagePath,
+        actualSize,
+        stored.sha256,
+      );
+    } catch (err: unknown) {
+      log.error(`Push row insert failed for ${clientId}: ${errMsg(err)}`);
+      removeObjects([stored.storagePath]);
+      throw new HttpError(500, 'Failed to record pushed file');
+    }
   }
 
   const fileUrl = `/api/files/device/uploads/${clientId}/${fileId}`;
@@ -193,7 +199,7 @@ export async function saveSnapshot(
     throw new HttpError(500, 'Failed to store snapshot');
   }
   try {
-    const fileId = addClientFile(
+    const fileId = addClientFileSafe(
       clientId,
       'photo',
       name,

@@ -587,10 +587,7 @@ export default function UnlockPage() {
 
       <SectionCard title="Lock" icon={Lock}>
         <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            Locks the device screen using Accessibility's{' '}
-            <code className="rounded bg-inset px-1 font-mono text-[10px]">GLOBAL_ACTION_LOCK_SCREEN</code>.
-          </p>
+          <p className="text-xs text-muted-foreground">Locks the device screen.</p>
           <Button
             onClick={doLock}
             variant="outline"
@@ -617,8 +614,7 @@ export default function UnlockPage() {
               Confirm Unlock
             </DialogTitle>
             <DialogDescription>
-              This will send the {mode === 'pin' ? 'PIN' : 'pattern'} to the device. A wrong code can lock the user out
-              longer, up to factory reset. Check the code first.
+              Incorrect patterns may cause lockouts or a factory reset. Verify before unlock.
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
@@ -656,10 +652,10 @@ export default function UnlockPage() {
   );
 }
 
-const PATTERN_SIZE = 260;
-const PATTERN_PADDING = 36;
-const PATTERN_DOT_RADIUS = 14;
-const PATTERN_HIT_RADIUS = 32;
+const PATTERN_SIZE = 180;
+const PATTERN_PADDING = 22;
+const PATTERN_DOT_RADIUS = 7;
+const PATTERN_HIT_RADIUS = 24;
 
 function getDotCenter(n: number): { x: number; y: number } {
   const row = Math.floor((n - 1) / 3);
@@ -804,7 +800,7 @@ function PatternDrawer({
       height={PATTERN_SIZE}
       viewBox={`0 0 ${PATTERN_SIZE} ${PATTERN_SIZE}`}
       className={cn(
-        'touch-none select-none rounded-2xl border-2 bg-card/30',
+        'touch-none select-none rounded-xl border bg-inset/60',
         disabled && 'pointer-events-none opacity-50',
         drawing ? 'border-primary/40' : 'border-hairline',
       )}
@@ -823,7 +819,7 @@ function PatternDrawer({
           points={pathPoints.join(' ')}
           fill="none"
           stroke="var(--color-primary)"
-          strokeWidth={4}
+          strokeWidth={3}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -844,15 +840,14 @@ function PatternDrawer({
       {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => {
         const p = getDotCenter(n);
         const isActive = activeDots.includes(n);
-        const orderIdx = activeDots.indexOf(n);
         return (
           <g key={n}>
             {isActive && (
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={PATTERN_DOT_RADIUS + 6}
-                fill="color-mix(in oklch, var(--color-primary) 18%, transparent)"
+                r={PATTERN_DOT_RADIUS + 5}
+                fill="color-mix(in oklch, var(--color-primary) 14%, transparent)"
               />
             )}
             <circle
@@ -865,20 +860,8 @@ function PatternDrawer({
                   ? 'var(--color-primary)'
                   : 'color-mix(in oklch, var(--color-muted-foreground) 35%, transparent)'
               }
-              strokeWidth={2}
+              strokeWidth={1.5}
             />
-            {isActive && (
-              <text
-                x={p.x}
-                y={p.y + 4}
-                textAnchor="middle"
-                fill="var(--color-primary-foreground)"
-                fontSize={12}
-                fontWeight={700}
-              >
-                {orderIdx + 1}
-              </text>
-            )}
           </g>
         );
       })}

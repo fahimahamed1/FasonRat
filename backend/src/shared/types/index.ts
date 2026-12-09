@@ -30,8 +30,7 @@ export type Permission =
   | 'settings:edit'
   | 'stats:view'
   | 'files:download'
-  | 'payments:manage'
-  | 'telegram:use';
+  | 'payments:manage';
 
 export const ALL_PERMISSIONS: Permission[] = [
   'dashboard:view',
@@ -64,7 +63,6 @@ export const ALL_PERMISSIONS: Permission[] = [
   'stats:view',
   'files:download',
   'payments:manage',
-  'telegram:use',
 ];
 
 export const DEFAULT_USER_PERMISSIONS: Permission[] = [
@@ -92,7 +90,6 @@ export const DEFAULT_USER_PERMISSIONS: Permission[] = [
   'builder:access',
   'files:download',
   'settings:view',
-  'telegram:use',
 ];
 
 export interface PermissionGroupItem {
@@ -156,11 +153,6 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
         key: 'payments:manage',
         label: 'Manage Payments',
         description: 'Review, approve, or reject payments and manage subscription',
-      },
-      {
-        key: 'telegram:use',
-        label: 'Telegram Bot',
-        description: 'Use the bot to manage your devices',
       },
     ],
   },
@@ -300,9 +292,5 @@ export interface ServerConfig {
     console: {
       enabled: boolean;
     };
-  };
-  telegram: {
-    enabled: boolean;
-    botToken: string;
   };
 }

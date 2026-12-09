@@ -22,7 +22,18 @@ export type DeviceOwnerLookup = (deviceId: string) => string | null;
 export function createPanelBridge(io: Server, history: PanelHistory, getDeviceOwner: DeviceOwnerLookup): PanelBridge {
   const ownerCache = new Map<string, string | null>();
 
-  const metaSentFor = new Set<string>();
+  const metaSentFor = new Map<string, number>();
+  const META_TTL_MS = 5 * 60 * 1000;
+  const META_MAX = 2048;
+
+  const pruneMetaSentFor = (): void => {
+    const cutoff = Date.now() - META_TTL_MS;
+    for (const [k, at] of metaSentFor) if (at < cutoff) metaSentFor.delete(k);
+    if (metaSentFor.size > META_MAX) {
+      const byAge = [...metaSentFor.entries()].sort((a, b) => a[1] - b[1]);
+      for (let i = 0; i < byAge.length - META_MAX / 2; i++) metaSentFor.delete(byAge[i][0]);
+    }
+  };
 
   const resolveOwner = (deviceId: string): string | null => {
     if (ownerCache.has(deviceId)) return ownerCache.get(deviceId) ?? null;
@@ -55,7 +66,10 @@ export function createPanelBridge(io: Server, history: PanelHistory, getDeviceOw
     relayStream(session, seq, payload, frameMeta) {
       const sessionKey = `${session.deviceId}:${session.streamId}`;
       const isFirstFrame = !metaSentFor.has(sessionKey);
-      if (isFirstFrame) metaSentFor.add(sessionKey);
+      if (isFirstFrame) {
+        if (metaSentFor.size >= META_MAX) pruneMetaSentFor();
+        metaSentFor.set(sessionKey, Date.now());
+      }
 
       const isEnd = (frameMeta?.flags ?? 0) & 0x04 || seq < 0;
       if (isEnd) metaSentFor.delete(sessionKey);

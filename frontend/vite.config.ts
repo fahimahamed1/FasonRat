@@ -11,6 +11,15 @@ export default defineConfig({
       stream: path.resolve(import.meta.dirname, './src/types/stream-shim.ts'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

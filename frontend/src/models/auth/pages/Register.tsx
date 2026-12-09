@@ -200,8 +200,8 @@ export default function RegisterPage() {
               {subscriptionInfo?.enabled && (
                 <div className="mb-4 rounded-md border border-success/30 bg-success/10 p-3 text-sm text-success" role="note">
                   {subscriptionInfo.trialEnabled && subscriptionInfo.trialDays > 0
-                    ? `Includes a ${subscriptionInfo.trialDays}-day free trial.`
-                    : 'A subscription is required after registration.'}
+                    ? `Enjoy a ${subscriptionInfo.trialDays} day free trial, and choose a plan afterward.`
+                    : 'A paid subscription is required to use.'}
                 </div>
               )}
 

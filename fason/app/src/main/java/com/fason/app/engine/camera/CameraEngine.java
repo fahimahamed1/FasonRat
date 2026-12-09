@@ -10,16 +10,26 @@ import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.YuvImage;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.util.Range;
+import android.view.Surface;
 
+import androidx.camera.camera2.interop.Camera2Interop;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
-import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.ImageProxy;
+import androidx.camera.core.Preview;
+import androidx.camera.core.SurfaceRequest;
+import androidx.camera.core.resolutionselector.ResolutionSelector;
+import androidx.camera.core.resolutionselector.ResolutionStrategy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.video.FileOutputOptions;
 import androidx.camera.video.PendingRecording;
@@ -45,12 +55,19 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class CameraEngine {
     private static final String TAG = "CameraEngine";
     private static final long PROVIDER_AWAIT_MS = 3000;
     private static final long MAX_RECORD_MS = 30 * 60 * 1000L;
     private static final int MAX_CAPTURE_BYTES = 10 * 1024 * 1024;
+    private static final int DEFAULT_BITRATE_KBPS = 800;
+    private static final int MIN_BITRATE_KBPS = 100;
+    private static final int MAX_BITRATE_KBPS = 6000;
+    private static final int DEFAULT_FPS = 15;
+    private static final int MIN_FPS = 5;
+    private static final int MAX_FPS = 30;
 
     public interface PhotoCallback {
         void onPhoto(byte[] jpeg, int cameraId);
@@ -67,9 +84,9 @@ public final class CameraEngine {
     }
 
     public interface StreamCallback {
-        void onStatus(String status, int cameraId, int rotation);
+        void onStatus(String status, int cameraId, int rotation, int width, int height);
 
-        void onFrame(byte[] jpeg, int cameraId);
+        void onFrame(byte[] avcc, int cameraId, boolean keyframe);
 
         void onError(String message, int cameraId);
     }
@@ -77,7 +94,6 @@ public final class CameraEngine {
     private final Context ctx;
     private final Executor mainExec;
     private final ExecutorService camExec;
-    private final ExecutorService sendExec;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Object providerLock = new Object();
     private volatile ProcessCameraProvider provider;
@@ -89,8 +105,11 @@ public final class CameraEngine {
     private final AtomicBoolean capturing = new AtomicBoolean(false);
     private final AtomicBoolean recordingActive = new AtomicBoolean(false);
     private final AtomicBoolean streaming = new AtomicBoolean(false);
-    private volatile int streamQuality = 40;
-    private volatile int streamIntervalMs = 100;
+    private final AtomicInteger bindEpoch = new AtomicInteger();
+    private volatile CameraEncoder encoder;
+    private volatile CameraFrameQueue frameQueue;
+    private volatile int streamFps = DEFAULT_FPS;
+    private volatile int streamBitrateKbps = DEFAULT_BITRATE_KBPS;
     private volatile int streamRotation = 0;
     private volatile int streamWidth = 0;
     private volatile int streamHeight = 0;
@@ -101,12 +120,12 @@ public final class CameraEngine {
     private volatile boolean streamTorch = false;
     private volatile float streamZoom = 1.0f;
     private volatile boolean recordingStatusSent = false;
+    private volatile boolean backpressured = false;
 
     public CameraEngine(Context ctx) {
         this.ctx = ctx.getApplicationContext();
         this.mainExec = ContextCompat.getMainExecutor(this.ctx);
         this.camExec = Threads.singleDaemon("camera");
-        this.sendExec = Threads.singleDaemon("camera-send");
         init();
     }
 
@@ -202,17 +221,18 @@ public final class CameraEngine {
                 c.put("maxZoom", 1.0);
                 return c;
             }
-            int desiredFacing =
-                    camId == 1
-                            ? android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
-                            : android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK;
+            Integer facing = lensFacing(camId);
+            if (facing == null) {
+                c.put("hasFlash", false);
+                c.put("maxZoom", 1.0);
+                return c;
+            }
             for (String id : cm.getCameraIdList()) {
                 try {
                     android.hardware.camera2.CameraCharacteristics cc =
                             cm.getCameraCharacteristics(id);
-                    Integer facing =
-                            cc.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
-                    if (facing == null || facing != desiredFacing) continue;
+                    Integer lens = cc.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+                    if (lens == null || !lens.equals(facing)) continue;
                     Boolean flash =
                             cc.get(
                                     android.hardware.camera2.CameraCharacteristics
@@ -302,8 +322,7 @@ public final class CameraEngine {
                                                                         cb.onError(
                                                                                 "JPEG encode"
                                                                                     + " failed: "
-                                                                                        + e
-                                                                                                .getMessage(),
+                                                                                    + e.getMessage(),
                                                                                 camId);
                                                                     } finally {
                                                                         image.close();
@@ -472,7 +491,7 @@ public final class CameraEngine {
     }
 
     public void startStream(
-            int camId, int quality, int intervalMs, int width, int height, StreamCallback cb) {
+            int camId, int width, int height, int fps, int bitrateKbps, StreamCallback cb) {
         if (!hasCameraPermission()) {
             cb.onError("Camera permission not granted", camId);
             return;
@@ -485,91 +504,234 @@ public final class CameraEngine {
             cb.onError("Already streaming", camId);
             return;
         }
-        streamQuality = Math.max(10, Math.min(quality, 100));
-        streamIntervalMs = Math.max(intervalMs, 100);
-        streamWidth = Math.max(160, Math.min(width, 1920));
-        streamHeight = Math.max(160, Math.min(height, 1080));
+        streamFps = Math.max(MIN_FPS, Math.min(fps > 0 ? fps : DEFAULT_FPS, MAX_FPS));
+        streamBitrateKbps =
+                Math.max(MIN_BITRATE_KBPS, Math.min(bitrateKbps > 0 ? bitrateKbps : DEFAULT_BITRATE_KBPS, MAX_BITRATE_KBPS));
+        int targetW = Math.max(160, Math.min(width > 0 ? width : 640, 1920)) & ~1;
+        int targetH = Math.max(160, Math.min(height > 0 ? height : 480, 1080)) & ~1;
+        streamWidth = targetW;
+        streamHeight = targetH;
+        streamRotation = 0;
         lastFrameTime = 0;
         streamStartedAt = System.currentTimeMillis();
         streamFrameCount = 0;
         streamBytesSent = 0;
         streamTorch = false;
         streamZoom = 1.0f;
+        backpressured = false;
         ServicePort.fgsRequest(ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
         camExec.execute(
                 () -> {
                     try {
                         ProcessCameraProvider p = ensureProvider();
-                        int targetW = streamWidth;
-                        int targetH = streamHeight;
-                        ImageAnalysis analysis =
-                                new ImageAnalysis.Builder()
-                                        .setBackpressureStrategy(
-                                                ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                        .setTargetResolution(
-                                                new android.util.Size(targetW, targetH))
-                                        .build();
-                        final int capturedCamId = camId;
-                        analysis.setAnalyzer(
-                                sendExec,
-                                image -> {
+                        int epoch = bindEpoch.incrementAndGet();
+                        mainExec.execute(
+                                () -> {
+                                    if (bindEpoch.get() != epoch || !streaming.get()) return;
                                     try {
-                                        if (!streaming.get()) return;
-                                        long now = System.currentTimeMillis();
-                                        if (now - lastFrameTime < streamIntervalMs) return;
-                                        lastFrameTime = now;
-                                        byte[] jpeg =
-                                                imageProxyToJpeg(
-                                                        image,
-                                                        capturedCamId,
-                                                        streamQuality,
-                                                        false,
-                                                        false,
-                                                        false);
-                                        if (jpeg != null) {
-                                            streamFrameCount++;
-                                            streamBytesSent += jpeg.length;
-                                            cb.onFrame(jpeg, capturedCamId);
-                                        }
-                                    } catch (Exception ignored) {
-                                    } finally {
-                                        image.close();
+                                        Preview preview = buildPreviewUseCase(camId, targetW, targetH);
+                                        preview.setSurfaceProvider(
+                                                camExec,
+                                                request -> handleSurfaceRequest(request, cb, camId, epoch));
+                                        p.unbindAll();
+                                        camera =
+                                                p.bindToLifecycle(
+                                                        DummyLifecycleOwner.get(),
+                                                        cameraSelector(camId),
+                                                        preview);
+                                    } catch (Exception e) {
+                                        failStream(cb, camId, "Stream start failed: " + e.getMessage());
                                     }
                                 });
-                        CameraSelector selector = cameraSelector(camId);
-                        bindOnMain(
-                                p,
-                                analysis,
-                                selector,
-                                () -> {
-                                    Camera c = camera;
-                                    int rot = 0;
-                                    try {
-                                        if (c != null)
-                                            rot = c.getCameraInfo().getSensorRotationDegrees();
-                                    } catch (Exception ignored) {
-                                    }
-                                    streamRotation = rot;
-                                    cb.onStatus("streaming", camId, rot);
-                                },
-                                () -> failStream(cb, camId, "Bind failed"));
                     } catch (Exception e) {
                         failStream(cb, camId, "Stream start failed: " + e.getMessage());
                     }
                 });
     }
 
+    @androidx.camera.camera2.interop.ExperimentalCamera2Interop
+    private Preview buildPreviewUseCase(int camId, int width, int height) {
+        Preview.Builder builder = new Preview.Builder();
+        builder.setResolutionSelector(
+                new ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                                new ResolutionStrategy(
+                                        new android.util.Size(width, height),
+                                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                        .build());
+        Range<Integer> fpsRange = supportedFpsRange(camId, streamFps);
+        if (fpsRange != null) {
+            Camera2Interop.Extender<Preview> ext = new Camera2Interop.Extender<>(builder);
+            ext.setCaptureRequestOption(
+                    CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange);
+            Log.i(TAG, "Stream fps range " + fpsRange);
+        } else {
+            Log.i(TAG, "No supported fps range for " + streamFps + ", using camera default");
+        }
+        Preview preview = builder.build();
+        preview.setTargetRotation(Surface.ROTATION_0);
+        return preview;
+    }
+
+    private void handleSurfaceRequest(
+            SurfaceRequest request, StreamCallback cb, int camId, int epoch) {
+        if (!streaming.get() || bindEpoch.get() != epoch) {
+            try {
+                request.willNotProvideSurface();
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        CameraEncoder enc = null;
+        try {
+            frameQueue =
+                    new CameraFrameQueue(
+                            new CameraFrameQueue.Callback() {
+                                @Override
+                                public void onFrame(byte[] data, boolean keyframe) {
+                                    streamFrameCount++;
+                                    streamBytesSent += data.length;
+                                    lastFrameTime = System.currentTimeMillis();
+                                    cb.onFrame(data, camId, keyframe);
+                                }
+
+                                @Override
+                                public void onKeyframeRequested() {
+                                    CameraEncoder e = encoder;
+                                    if (e != null) e.requestSyncFrame();
+                                }
+
+                                @Override
+                                public boolean isStreaming() {
+                                    return streaming.get();
+                                }
+                            });
+            enc =
+                    new CameraEncoder(
+                            new CameraEncoder.Listener() {
+                                @Override
+                                public boolean isStreaming() {
+                                    return streaming.get() && bindEpoch.get() == epoch;
+                                }
+
+                                @Override
+                                public void onFrame(byte[] avcc, boolean keyframe) {
+                                    if (bindEpoch.get() != epoch) return;
+                                    CameraFrameQueue q = frameQueue;
+                                    if (q != null) {
+                                        q.offer(new CameraFrameQueue.EncodedFrame(avcc, keyframe));
+                                    }
+                                }
+
+                                @Override
+                                public void onEncoderSize(int w, int h) {
+                                    if (bindEpoch.get() != epoch) return;
+                                    streamWidth = w;
+                                    streamHeight = h;
+                                }
+
+                                @Override
+                                public void onError(String message) {
+                                    if (bindEpoch.get() != epoch) return;
+                                    failStream(cb, camId, message);
+                                }
+                            });
+            android.util.Size resolution = request.getResolution();
+            if (!enc.start(
+                    resolution.getWidth(),
+                    resolution.getHeight(),
+                    streamFps,
+                    streamBitrateKbps * 1000)) {
+                try {
+                    request.willNotProvideSurface();
+                } catch (Exception ignored) {
+                }
+                frameQueue = null;
+                failStream(cb, camId, "Encoder start failed");
+                return;
+            }
+            if (bindEpoch.get() != epoch || !streaming.get()) {
+                enc.stop();
+                try {
+                    request.willNotProvideSurface();
+                } catch (Exception ignored) {
+                }
+                frameQueue = null;
+                return;
+            }
+            encoder = enc;
+            int rotation = sensorRotation(camId);
+            streamRotation = rotation;
+            request.setTransformationInfoListener(
+                    Runnable::run,
+                    info -> {
+                        try {
+                            if (bindEpoch.get() == epoch) {
+                                streamRotation = info.getRotationDegrees();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    });
+            request.provideSurface(
+                    enc.inputSurface(),
+                    Runnable::run,
+                    result -> {
+                        if (result.getResultCode()
+                                != SurfaceRequest.Result.RESULT_SURFACE_USED_SUCCESSFULLY) {
+                            Log.w(
+                                    TAG,
+                                    "Stream surface result: "
+                                            + result.getResultCode()
+                                            + " "
+                                            + result.getSurface());
+                        }
+                    });
+            frameQueue.startSender();
+            cb.onStatus("streaming", camId, rotation, enc.width(), enc.height());
+        } catch (Exception e) {
+            if (enc != null) enc.stop();
+            try {
+                request.willNotProvideSurface();
+            } catch (Exception ignored) {
+            }
+            frameQueue = null;
+            failStream(cb, camId, "Encoder setup failed: " + e.getMessage());
+        }
+    }
+
     private void failStream(StreamCallback cb, int camId, String message) {
-        streaming.set(false);
+        if (!streaming.compareAndSet(true, false)) {
+            cb.onError(message, camId);
+            return;
+        }
+        bindEpoch.incrementAndGet();
+        stopEncoder();
         ServicePort.fgsRelease(ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
         unbindOnMain();
         cb.onError(message, camId);
     }
 
+    private void stopEncoder() {
+        bindEpoch.incrementAndGet();
+        CameraFrameQueue q = frameQueue;
+        frameQueue = null;
+        if (q != null) q.stopSender();
+        CameraEncoder e = encoder;
+        encoder = null;
+        if (e != null) e.stop();
+    }
+
     public void stopStream() {
         if (!streaming.compareAndSet(true, false)) return;
+        stopEncoder();
         unbindOnMain();
         ServicePort.fgsRelease(ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+    }
+
+    public void requestSyncFrame() {
+        CameraEncoder e = encoder;
+        if (e == null || !streaming.get()) return;
+        e.requestSyncFrame();
     }
 
     public void shutdown() {
@@ -637,40 +799,16 @@ public final class CameraEngine {
         return streamZoom;
     }
 
-    private volatile long originalStreamIntervalMs = 0;
-    private volatile int originalStreamQuality = 0;
-    private volatile boolean backpressured = false;
-
-    public void setBackpressured(boolean bp) {
+    public void onStreamBackpressure(boolean bp) {
+        CameraEncoder e = encoder;
         if (bp && !backpressured) {
             backpressured = true;
-            originalStreamIntervalMs = streamIntervalMs;
-            originalStreamQuality = streamQuality;
-            streamIntervalMs = (int) Math.min(streamIntervalMs * 2, 5000L);
-            streamQuality = Math.max(20, streamQuality - 10);
-            Log.i(
-                    TAG,
-                    "Backpressure ON, interval "
-                            + originalStreamIntervalMs
-                            + "ms->"
-                            + streamIntervalMs
-                            + "ms, quality "
-                            + originalStreamQuality
-                            + "->"
-                            + streamQuality);
+            if (e != null) e.onBackpressure(true);
+            Log.i(TAG, "Backpressure ON, bitrate " + streamBitrateKbps + "kbps -> " + (streamBitrateKbps / 2) + "kbps");
         } else if (!bp && backpressured) {
             backpressured = false;
-            streamIntervalMs =
-                    originalStreamIntervalMs > 0
-                            ? (int) originalStreamIntervalMs
-                            : streamIntervalMs;
-            streamQuality = originalStreamQuality > 0 ? originalStreamQuality : streamQuality;
-            Log.i(
-                    TAG,
-                    "Backpressure OFF, interval restored to "
-                            + streamIntervalMs
-                            + "ms, quality restored to "
-                            + streamQuality);
+            if (e != null) e.onBackpressure(false);
+            Log.i(TAG, "Backpressure OFF, bitrate restored to " + streamBitrateKbps + "kbps");
         }
     }
 
@@ -694,8 +832,9 @@ public final class CameraEngine {
             h.put("zoom", streamZoom);
             h.put("lastFrameAgoMs", lastFrameTime > 0 ? now - lastFrameTime : 0);
             h.put("backpressured", backpressured);
-            h.put("effectiveIntervalMs", streamIntervalMs);
-            h.put("effectiveQuality", streamQuality);
+            h.put("effectiveBitrateKbps", backpressured ? Math.max(MIN_BITRATE_KBPS, streamBitrateKbps / 2) : streamBitrateKbps);
+            h.put("effectiveFps", streamFps);
+            h.put("codec", "h264");
         } catch (Exception ignored) {
         }
         return h;
@@ -747,6 +886,69 @@ public final class CameraEngine {
                         .build();
     }
 
+    private Integer lensFacing(int camId) {
+        return camId == 1
+                ? android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+                : android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK;
+    }
+
+    private int sensorRotation(int camId) {
+        try {
+            CameraManager cm =
+                    (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return 0;
+            Integer facing = lensFacing(camId);
+            for (String id : cm.getCameraIdList()) {
+                CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+                Integer lens = cc.get(CameraCharacteristics.LENS_FACING);
+                if (lens == null || !lens.equals(facing)) continue;
+                Integer orientation = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
+                return orientation != null ? orientation : 0;
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Range<Integer> supportedFpsRange(int camId, int fps) {
+        try {
+            CameraManager cm =
+                    (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return null;
+            Integer facing = lensFacing(camId);
+            for (String id : cm.getCameraIdList()) {
+                CameraCharacteristics cc = cm.getCameraCharacteristics(id);
+                Integer lens = cc.get(CameraCharacteristics.LENS_FACING);
+                if (lens == null || !lens.equals(facing)) continue;
+                Range<Integer>[] ranges =
+                        cc.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+                if (ranges == null || ranges.length == 0) return null;
+                Range<Integer> exact = null;
+                Range<Integer> containing = null;
+                int containingSpan = Integer.MAX_VALUE;
+                for (Range<Integer> r : ranges) {
+                    if (r == null) continue;
+                    if (r.getLower() == fps && r.getUpper() == fps) {
+                        exact = r;
+                        break;
+                    }
+                    if (r.getLower() <= fps && r.getUpper() >= fps) {
+                        int span = r.getUpper() - r.getLower();
+                        if (span < containingSpan) {
+                            containingSpan = span;
+                            containing = r;
+                        }
+                    }
+                }
+                if (exact != null) return exact;
+                return containing;
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     private static int flashMode(String flash) {
         if ("on".equalsIgnoreCase(flash)) return ImageCapture.FLASH_MODE_ON;
         if ("off".equalsIgnoreCase(flash)) return ImageCapture.FLASH_MODE_OFF;
@@ -773,16 +975,6 @@ public final class CameraEngine {
 
     private static byte[] imageProxyToJpeg(
             ImageProxy image, int camId, int quality, boolean mirror, boolean rotate) {
-        return imageProxyToJpeg(image, camId, quality, mirror, rotate, true);
-    }
-
-    private static byte[] imageProxyToJpeg(
-            ImageProxy image,
-            int camId,
-            int quality,
-            boolean mirror,
-            boolean rotate,
-            boolean applyTransform) {
         ImageProxy.PlaneProxy[] planes = image.getPlanes();
         if (planes == null || planes.length == 0) return null;
         int format = image.getFormat();
@@ -858,8 +1050,6 @@ public final class CameraEngine {
                 if (reEncoded.length < jpeg.length) jpeg = reEncoded;
             }
         }
-
-        if (!applyTransform) return jpeg;
 
         int rotation = 0;
         if (rotate) {
