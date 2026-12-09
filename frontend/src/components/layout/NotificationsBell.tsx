@@ -25,7 +25,6 @@ export function NotificationsBell() {
         setUnread(res.data.data?.unread ?? 0);
       }
     } catch {
-      // polling errors are non-fatal; the badge simply stays stale
     } finally {
       inFlight.current = false;
     }

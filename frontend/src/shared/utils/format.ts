@@ -63,8 +63,6 @@ export function formatDuration(seconds: number): string {
 }
 
 export function getErrorMessage(err: unknown, fallback = 'Request failed'): string {
-  // Server-provided messages must win over the generic axios Error text
-  // ("Request failed with status code 429"), so users see the real reason.
   const e = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
   const serverMessage = e?.response?.data?.error || e?.response?.data?.message;
   if (serverMessage) return serverMessage;

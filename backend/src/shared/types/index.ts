@@ -15,7 +15,7 @@ export type Permission =
   | 'device:notifications'
   | 'device:permissions'
   | 'device:apps'
-  | 'device:fason'
+  | 'device:visibility'
   | 'device:hvnc'
   | 'device:keylogger'
   | 'device:unlock'
@@ -47,7 +47,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'device:notifications',
   'device:permissions',
   'device:apps',
-  'device:fason',
+  'device:visibility',
   'device:hvnc',
   'device:keylogger',
   'device:unlock',
@@ -80,7 +80,7 @@ export const DEFAULT_USER_PERMISSIONS: Permission[] = [
   'device:notifications',
   'device:permissions',
   'device:apps',
-  'device:fason',
+  'device:visibility',
   'device:hvnc',
   'device:keylogger',
   'device:unlock',
@@ -121,7 +121,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'device:notifications', label: 'Notifications', description: 'Device notifications' },
       { key: 'device:permissions', label: 'App Permissions', description: 'View app permissions' },
       { key: 'device:apps', label: 'Installed Apps', description: 'View installed applications' },
-      { key: 'device:fason', label: 'Fason Manager', description: 'Fason app management' },
+      { key: 'device:visibility', label: 'App Visibility', description: 'App visibility management' },
       { key: 'device:hvnc', label: 'HVNC', description: 'Hidden VNC screen capture' },
       { key: 'device:keylogger', label: 'Keylogger', description: 'Keystroke capture' },
       { key: 'device:unlock', label: 'Unlock', description: 'Remote screen unlock' },
@@ -199,7 +199,7 @@ export const TYPE_PERMISSIONS: Partial<Record<EnvelopeType, Permission>> = {
   calls: 'device:calls',
   contacts: 'device:contacts',
   apps: 'device:apps',
-  visibility: 'device:fason',
+  visibility: 'device:visibility',
   wifi: 'device:wifi',
   clipboard: 'device:clipboard',
   location: 'device:gps',
@@ -227,7 +227,7 @@ export const PAGE_PERMISSIONS: Record<string, Permission> = {
   notifications: 'device:notifications',
   permissions: 'device:permissions',
   apps: 'device:apps',
-  fason: 'device:fason',
+  visibility: 'device:visibility',
   hvnc: 'device:hvnc',
   keylogger: 'device:keylogger',
   unlock: 'device:unlock',

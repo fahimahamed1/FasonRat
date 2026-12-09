@@ -18,7 +18,7 @@ export function formatClient(client: ClientRow): FormattedClient {
     firstSeen: client.firstSeen instanceof Date ? client.firstSeen.toISOString() : String(client.firstSeen),
     lastSeen: client.lastSeen instanceof Date ? client.lastSeen.toISOString() : String(client.lastSeen),
     reconnectCount: client.reconnectCount,
-    fasonHidden: !!client.fasonHidden,
+    visibilityHidden: !!client.visibilityHidden,
     cameraPermission: !!client.cameraPermission,
     currentPath: client.currentPath,
     gpsInterval: client.gpsInterval,

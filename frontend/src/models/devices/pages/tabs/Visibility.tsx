@@ -29,7 +29,7 @@ interface VisPayload {
 
 const INITIAL: VisState = { hidden: false };
 
-export default function FasonPage() {
+export default function VisibilityPage() {
   const { clientId, online } = useOutletContext<DeviceOutletContext>();
   const [modal, setModal] = useState<'none' | 'hide'>('none');
 
@@ -38,7 +38,7 @@ export default function FasonPage() {
     VisPayload
   >({
     clientId,
-    page: 'fason',
+    page: 'visibility',
     eventName: 'client:visibility',
     extractSnapshot: (d) => ({
       hidden: !!d.hidden,
@@ -125,13 +125,13 @@ export default function FasonPage() {
 
   useRefreshShortcut(checkStatus);
 
-  const fasonActions = [
+  const visibilityActions = [
     {
       label: 'Export JSON',
       icon: FileJson,
       onClick: () => {
         import('@/shared/export').then(({ exportJSON, timestampedFilename }) => {
-          exportJSON({ hidden, timestamp: new Date().toISOString() }, timestampedFilename('fason-status'));
+          exportJSON({ hidden, timestamp: new Date().toISOString() }, timestampedFilename('visibility-status'));
         });
       },
     },
@@ -163,7 +163,7 @@ export default function FasonPage() {
             variant: 'outline',
           },
         ]}
-        moreActions={<DataActionsMenu actions={fasonActions} disabled={loading} />}
+        moreActions={<DataActionsMenu actions={visibilityActions} disabled={loading} />}
         refresh={refresh}
         loading={loading}
         commandStatus={commandStatus}

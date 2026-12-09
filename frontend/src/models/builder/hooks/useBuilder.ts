@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { builderApi } from '../api';
 import {
   APP_NAME_PATTERN,
+  CAPABILITY_KEYS,
   DEFAULT_SIGNING_OPTIONS,
+  DEFAULT_CAPABILITIES,
   MAX_APP_NAME_LENGTH,
   MAX_ICON_SIZE,
   URL_PATTERN,
   type BuildProgress,
+  type CapabilityToggles,
   type FieldErrors,
   type ServerUrlInfo,
   type SigningOptions,
@@ -89,12 +92,14 @@ export interface UseBuilderReturn {
     appName: string;
     iconFile: File | null;
     signing: SigningOptions;
+    capabilities: CapabilityToggles;
   };
   setServerUrl: (v: string) => void;
   setHomePageUrl: (v: string) => void;
   setAppName: (v: string) => void;
   setIconFile: (f: File | null) => void;
   setSigning: (s: SigningOptions) => void;
+  setCapabilities: (c: CapabilityToggles) => void;
 
   fieldErrors: FieldErrors;
   globalError: string | null;
@@ -118,6 +123,7 @@ export function useBuilder(): UseBuilderReturn {
   const [appName, setAppName] = useState('Fason');
   const [iconFile, setIconFile] = useState<File | null>(null);
   const [signing, setSigning] = useState<SigningOptions>(DEFAULT_SIGNING_OPTIONS);
+  const [capabilities, setCapabilities] = useState<CapabilityToggles>(DEFAULT_CAPABILITIES);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
@@ -137,11 +143,21 @@ export function useBuilder(): UseBuilderReturn {
         homePageUrl?: string;
         appName?: string;
         signing?: SigningOptions;
+        capabilities?: CapabilityToggles;
       };
       if (typeof saved.serverUrl === 'string' && saved.serverUrl) setServerUrl(saved.serverUrl);
       if (typeof saved.homePageUrl === 'string' && saved.homePageUrl) setHomePageUrl(saved.homePageUrl);
       if (typeof saved.appName === 'string' && saved.appName) setAppName(saved.appName);
       if (saved.signing) setSigning(saved.signing);
+      if (saved.capabilities) {
+        setCapabilities((prev) => {
+          const next = { ...prev };
+          for (const key of CAPABILITY_KEYS) {
+            if (typeof saved.capabilities?.[key] === 'boolean') next[key] = saved.capabilities[key];
+          }
+          return next;
+        });
+      }
     } catch {}
   }, []);
   useEffect(() => {
@@ -153,10 +169,11 @@ export function useBuilder(): UseBuilderReturn {
           homePageUrl,
           appName,
           signing,
+          capabilities,
         }),
       );
     } catch {}
-  }, [serverUrl, homePageUrl, appName, signing]);
+  }, [serverUrl, homePageUrl, appName, signing, capabilities]);
 
   const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -325,6 +342,9 @@ export function useBuilder(): UseBuilderReturn {
     formData.append('v3Enabled', String(signing.v3Enabled));
     formData.append('v31Enabled', String(signing.v31Enabled));
     formData.append('v1Alias', signing.v1Alias);
+    for (const key of CAPABILITY_KEYS) {
+      formData.append(`cap_${key}`, String(capabilities[key]));
+    }
 
     try {
       const res = await builderApi.build(formData, buildAbortRef.current?.signal);
@@ -353,7 +373,7 @@ export function useBuilder(): UseBuilderReturn {
         buildAbortRef.current = null;
       }
     }
-  }, [serverUrl, homePageUrl, appName, signing, iconFile, startPolling, stopPolling, stopWatchdog, stopPostComplete]);
+  }, [serverUrl, homePageUrl, appName, signing, capabilities, iconFile, startPolling, stopPolling, stopWatchdog, stopPostComplete]);
 
   const resetBuild = useCallback(() => {
     stopPolling();
@@ -402,7 +422,7 @@ export function useBuilder(): UseBuilderReturn {
     serverUrlInfo,
     detecting,
 
-    form: { serverUrl, homePageUrl, appName, iconFile, signing },
+    form: { serverUrl, homePageUrl, appName, iconFile, signing, capabilities },
     setServerUrl: (v: string) => {
       setServerUrl(v);
       setFieldErrors((p) => ({ ...p, serverUrl: undefined }));
@@ -420,6 +440,7 @@ export function useBuilder(): UseBuilderReturn {
       setFieldErrors((p) => ({ ...p, iconFile: undefined }));
     },
     setSigning,
+    setCapabilities,
 
     fieldErrors,
     globalError,

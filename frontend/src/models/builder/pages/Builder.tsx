@@ -9,6 +9,7 @@ import { Wrench, AlertCircle, X, Copy, Check } from 'lucide-react';
 import { useBuilder } from '../hooks/useBuilder';
 import { IconDropzone } from '../components/IconDropzone';
 import { SigningOptionsPanel } from '../components/SigningOptionsPanel';
+import { CapabilityPanel } from '../components/CapabilityPanel';
 import { BuildProgressCard } from '../components/BuildProgressCard';
 import { MAX_APP_NAME_LENGTH } from '../types';
 
@@ -35,7 +36,6 @@ export default function BuilderPage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.building, b.startBuild]);
 
   const showServerUrl = b.serverUrlInfo?.showServerUrl !== false;
@@ -213,6 +213,12 @@ export default function BuilderPage() {
               </div>
 
               <SigningOptionsPanel value={b.form.signing} onChange={b.setSigning} disabled={b.building} />
+
+              <CapabilityPanel
+                value={b.form.capabilities}
+                onChange={b.setCapabilities}
+                disabled={b.building}
+              />
 
               <Button type="submit" disabled={b.building} loading={b.building} className="w-full" size="lg">
                 {!b.building && <Wrench className="h-4 w-4" aria-hidden="true" />}

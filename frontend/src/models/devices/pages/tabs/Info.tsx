@@ -124,7 +124,6 @@ export default function DeviceInfoPage() {
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceInfo?.system?.bootTime]);
 
   if (!client) return <LoadingSkeleton rows={4} variant="cards" />;

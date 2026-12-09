@@ -1,18 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
-import { useThemeStore } from '@/store/theme';
 import { authApi } from '@/models/auth/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import {
   Eye,
   EyeOff,
   Shield,
-  Sun,
-  Moon,
-  Monitor,
   AlertCircle,
   ArrowLeft,
 } from 'lucide-react';
@@ -28,7 +25,6 @@ interface SignupSubscriptionInfo {
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { register, isLoading, error, clearError } = useAuthStore();
-  const { resolvedTheme, setTheme, theme } = useThemeStore();
 
   const [status, setStatus] = useState<RegisterStatusState>('loading');
   const [subscriptionInfo, setSubscriptionInfo] = useState<SignupSubscriptionInfo | null>(null);
@@ -93,12 +89,6 @@ export default function RegisterPage() {
     }
   };
 
-  const cycleTheme = () => {
-    const next = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
-    setTheme(next);
-  };
-
-  const ThemeIcon = resolvedTheme === 'dark' ? Moon : Sun;
   const passwordStrength = password.length;
   const strengthLabel =
     passwordStrength === 0 ? '' : passwordStrength < 8 ? 'Weak' : passwordStrength < 12 ? 'Fair' : 'Strong';
@@ -126,14 +116,7 @@ export default function RegisterPage() {
         aria-hidden="true"
       />
 
-      <button
-        onClick={cycleTheme}
-        data-tooltip={theme === 'system' ? 'System theme' : theme === 'light' ? 'Light theme' : 'Dark theme'}
-        className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-md border border-hairline bg-card/80 text-foreground backdrop-blur-sm transition-colors hover:bg-accent hover:border-primary/30 active:scale-95 safe-top safe-right"
-        aria-label="Toggle theme"
-      >
-        {theme === 'system' ? <Monitor className="h-4 w-4" /> : <ThemeIcon className="h-4 w-4" />}
-      </button>
+      <ThemeToggle />
 
       <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-hairline bg-card/80 backdrop-blur-xl shadow-elevation-4 animate-scale-in">
         <div className="flex flex-col justify-center p-6 sm:p-8">

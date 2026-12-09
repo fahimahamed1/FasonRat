@@ -21,7 +21,7 @@ export const clients = sqliteTable(
     deviceModel: text('device_model'),
     deviceBrand: text('device_brand'),
     deviceVersion: text('device_version'),
-    fasonHidden: integer('fason_hidden', { mode: 'boolean' }).default(false),
+    visibilityHidden: integer('visibility_hidden', { mode: 'boolean' }).default(false),
     cameraPermission: integer('camera_permission', { mode: 'boolean' }).default(false),
     currentPath: text('current_path').default(''),
     gpsInterval: integer('gps_interval').default(0),

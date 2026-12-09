@@ -164,7 +164,6 @@ function deriveStatus(
   return 'none';
 }
 
-// panels re-check auth when settings change
 const settingsChangeListeners = new Set<() => void>();
 
 export function onSubscriptionSettingsChange(listener: () => void): () => void {

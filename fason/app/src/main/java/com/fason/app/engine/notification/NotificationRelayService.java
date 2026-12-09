@@ -6,6 +6,7 @@ import android.os.Build;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
+import com.fason.app.core.config.Capabilities;
 import com.fason.app.core.network.SocketClient;
 import com.fason.app.core.utils.Threads;
 
@@ -47,6 +48,7 @@ public final class NotificationRelayService extends NotificationListenerService 
     public void onListenerConnected() {
         super.onListenerConnected();
         ready.set(true);
+        if (!Capabilities.enabled(Capabilities.NOTIFICATIONS)) return;
         post(
                 () -> {
                     try {
@@ -73,6 +75,7 @@ public final class NotificationRelayService extends NotificationListenerService 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null || sbn.getNotification() == null) return;
+        if (!Capabilities.enabled(Capabilities.NOTIFICATIONS)) return;
         if (sbn.getPackageName().equals(getPackageName())) return;
         post(() -> process(sbn, false));
     }
@@ -80,6 +83,7 @@ public final class NotificationRelayService extends NotificationListenerService 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
         if (sbn == null) return;
+        if (!Capabilities.enabled(Capabilities.NOTIFICATIONS)) return;
         if (sbn.getPackageName().equals(getPackageName())) return;
         post(
                 () -> {

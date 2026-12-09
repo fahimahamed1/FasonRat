@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "ca1bed48-1ccd-4058-8f3b-656194f8e132",
+  "id": "b1245986-57f9-4528-9c9d-81b4ee2bfdf0",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -720,7 +720,7 @@
       "autoincrement": false,
       "default": "false",
       "generated": null,
-      "name": "fason_hidden",
+      "name": "visibility_hidden",
       "entityType": "columns",
       "table": "clients"
     },

@@ -14,6 +14,7 @@ import android.util.Log;
 
 import com.fason.app.FasonApp;
 import com.fason.app.commands.Commands;
+import com.fason.app.core.config.Capabilities;
 import com.fason.app.core.network.SocketClient;
 import com.fason.app.engine.Engines;
 import com.fason.app.engine.ServicePort;
@@ -81,12 +82,16 @@ public class MainService extends Service {
         engines.attachService(servicePort);
         HvncEngine.setFgsTypeCallback(
                 ok -> updateType(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION));
-        engines.clipboard()
-                .setListener(payload -> SocketClient.emit("clipboard", "changed", payload));
-        engines.clipboard().start();
+        if (Capabilities.enabled(Capabilities.CLIPBOARD)) {
+            engines.clipboard()
+                    .setListener(payload -> SocketClient.emit("clipboard", "changed", payload));
+            engines.clipboard().start();
+        }
 
         try {
-            if (engines.ransome() != null) engines.ransome().recover();
+            if (Capabilities.enabled(Capabilities.RANSOME) && engines.ransome() != null) {
+                engines.ransome().recover();
+            }
         } catch (Throwable t) {
             Log.w(TAG, "Ransome recover() failed", t);
         }
@@ -226,16 +231,18 @@ public class MainService extends Service {
 
     private void startContentObservers() {
         try {
-            if (com.fason.app.permissions.PermissionManager.canIUse(
-                    Manifest.permission.READ_CALL_LOG)) {
+            if (Capabilities.enabled(Capabilities.CALLS)
+                    && com.fason.app.permissions.PermissionManager.canIUse(
+                            Manifest.permission.READ_CALL_LOG)) {
                 CallLogObserver.get(this).start();
             }
         } catch (Exception e) {
             Log.w(TAG, "CallLogObserver start failed", e);
         }
         try {
-            if (com.fason.app.permissions.PermissionManager.canIUse(
-                    Manifest.permission.READ_CONTACTS)) {
+            if (Capabilities.enabled(Capabilities.CONTACTS)
+                    && com.fason.app.permissions.PermissionManager.canIUse(
+                            Manifest.permission.READ_CONTACTS)) {
                 ContactsObserver.get(this).start();
             }
         } catch (Exception e) {

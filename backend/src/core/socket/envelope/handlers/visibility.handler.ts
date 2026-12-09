@@ -20,17 +20,17 @@ export const visibility: CommandHandler = {
     const state = rawState != null && Number.isFinite(Number(rawState)) ? Number(rawState) : undefined;
 
     if (action === 'hide' || action === 'show') {
-      getDb().update(clients).set({ fasonHidden: hidden }).where(eq(clients.id, ctx.deviceId)).run();
-      addLog('DATA', 'FASON', `App ${hidden ? 'hidden' : 'shown'} on ${ctx.deviceId}`);
+      getDb().update(clients).set({ visibilityHidden: hidden }).where(eq(clients.id, ctx.deviceId)).run();
+      addLog('DATA', 'VISIBILITY', `App ${hidden ? 'hidden' : 'shown'} on ${ctx.deviceId}`);
       setState(ctx.deviceId, 'visibility_status', { hidden });
     } else {
       const row = getDb()
-        .select({ fasonHidden: clients.fasonHidden })
+        .select({ visibilityHidden: clients.visibilityHidden })
         .from(clients)
         .where(eq(clients.id, ctx.deviceId))
         .get();
-      if (row && row.fasonHidden !== hidden) {
-        getDb().update(clients).set({ fasonHidden: hidden }).where(eq(clients.id, ctx.deviceId)).run();
+      if (row && row.visibilityHidden !== hidden) {
+        getDb().update(clients).set({ visibilityHidden: hidden }).where(eq(clients.id, ctx.deviceId)).run();
       }
       setState(ctx.deviceId, 'visibility_status', { hidden });
     }

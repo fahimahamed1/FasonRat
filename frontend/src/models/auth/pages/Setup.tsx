@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { copyToClipboard } from '@/shared/utils';
 import { cn } from '@/shared/utils';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 interface SetupSteps {
   admin: boolean;
@@ -181,6 +182,8 @@ export default function SetupPage() {
       <div className="pointer-events-none absolute inset-0 bg-grid bg-grid-fade opacity-30" />
       <div className="pointer-events-none absolute inset-0 bg-radial-glow" />
       <div className="pointer-events-none absolute -top-40 right-1/4 h-96 w-96 rounded-full bg-primary/10 blur-[100px]" />
+
+      <ThemeToggle />
 
       <div className="relative w-full max-w-3xl">
         <div className="overflow-hidden rounded-2xl border border-hairline bg-card/80 backdrop-blur-xl shadow-elevation-3">

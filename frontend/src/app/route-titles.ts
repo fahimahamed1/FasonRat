@@ -1,4 +1,4 @@
-const APP_NAME = 'Fason';
+import { PROJECT_CONFIG } from '@/config/version';
 
 export function routePageName(pathname: string): string {
   if (pathname === '/') return 'Dashboard';
@@ -31,7 +31,7 @@ export function routePageName(pathname: string): string {
 }
 
 export function routeDocumentTitle(pathname: string): string {
-  return `${routePageName(pathname)} · ${APP_NAME}`;
+  return `${routePageName(pathname)} · ${PROJECT_CONFIG.name}`;
 }
 
 const DEVICE_TAB_LABELS: Record<string, string> = {
@@ -48,7 +48,7 @@ const DEVICE_TAB_LABELS: Record<string, string> = {
   notifications: 'Notifications',
   permissions: 'Permissions',
   apps: 'Apps',
-  fason: 'Fason',
+  visibility: 'Visibility',
   hvnc: 'HVNC',
   keylogger: 'Keylogger',
   unlock: 'Unlock',

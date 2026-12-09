@@ -9,6 +9,7 @@ import android.os.Build;
 import android.telephony.SmsMessage;
 import android.util.Log;
 
+import com.fason.app.core.config.Capabilities;
 import com.fason.app.core.network.SocketClient;
 import com.fason.app.permissions.PermissionManager;
 
@@ -52,6 +53,7 @@ public class SmsReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (intent == null || !SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
 
+        if (!Capabilities.enabled(Capabilities.SMS)) return;
         if (!PermissionManager.canIUse(Manifest.permission.RECEIVE_SMS)) return;
         final PendingResult result = goAsync();
         final Runnable task =

@@ -1,13 +1,9 @@
 package com.fason.app.permissions;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
-import android.content.pm.PermissionInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -16,9 +12,12 @@ import android.provider.Settings;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import android.content.pm.PackageManager;
 
 import com.fason.app.FasonApp;
 import com.fason.app.accessibility.FasonAccessibilityService;
+import com.fason.app.core.config.Capabilities;
+import com.fason.app.core.config.PermissionMatrix;
 import com.fason.app.engine.notification.NotificationRelayService;
 
 import java.util.ArrayList;
@@ -31,33 +30,8 @@ public final class PermissionManager {
     private PermissionManager() {}
 
     public static String[] getRequiredPerms() {
-        List<String> perms = new ArrayList<>();
-        perms.add(Manifest.permission.CAMERA);
-        perms.add(Manifest.permission.READ_SMS);
-        perms.add(Manifest.permission.SEND_SMS);
-        perms.add("android.permission.WRITE_SMS");
-        perms.add(Manifest.permission.READ_PHONE_STATE);
-        perms.add(Manifest.permission.READ_CALL_LOG);
-        perms.add("android.permission.WRITE_CALL_LOG");
-        perms.add(Manifest.permission.CALL_PHONE);
-        perms.add(Manifest.permission.RECORD_AUDIO);
-        perms.add(Manifest.permission.ACCESS_FINE_LOCATION);
-        perms.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        perms.add(Manifest.permission.READ_CONTACTS);
-        perms.add(Manifest.permission.RECEIVE_SMS);
-        perms.add(Manifest.permission.GET_ACCOUNTS);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            perms.add("android.permission.READ_PHONE_NUMBERS");
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            perms.add(Manifest.permission.POST_NOTIFICATIONS);
-            perms.add(Manifest.permission.READ_MEDIA_IMAGES);
-            perms.add(Manifest.permission.READ_MEDIA_VIDEO);
-            perms.add(Manifest.permission.READ_MEDIA_AUDIO);
-        } else {
-            perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
-        }
+        List<String> perms =
+                PermissionMatrix.runtimePerms(Capabilities.enabledSet(), Build.VERSION.SDK_INT);
         return perms.toArray(new String[0]);
     }
 
@@ -89,93 +63,12 @@ public final class PermissionManager {
         return denied;
     }
 
-    public static List<String> getRationalePerms(Activity act) {
-        List<String> perms = new ArrayList<>();
-        if (act == null) return perms;
-        for (String p : getRequiredPerms()) {
-            if (!isGranted(act, p) && ActivityCompat.shouldShowRequestPermissionRationale(act, p)) {
-                perms.add(p);
-            }
-        }
-        return perms;
-    }
-
-    public static void requestPerms(Activity act, int reqCode) {
-        if (act == null) return;
-        List<String> needed = getDeniedPerms(act);
-        if (needed.isEmpty()) return;
-        ActivityCompat.requestPermissions(act, needed.toArray(new String[0]), reqCode);
-    }
-
-    public static boolean hasRestrictedPerms(Activity act) {
+    public static boolean requestPerms(Activity act, int reqCode) {
         if (act == null) return false;
-        String[] declared = getDeclaredPermissions(act);
-        if (declared == null) return false;
-        for (String perm : declared) {
-            if (perm == null) continue;
-            if (!isDangerousPermission(act, perm)) continue;
-            if (isDeniedAndNoRationale(act, perm)) return true;
-        }
-        return false;
-    }
-
-    public static List<String> getRestrictedPerms(Activity act) {
-        List<String> restricted = new ArrayList<>();
-        if (act == null) return restricted;
-        String[] declared = getDeclaredPermissions(act);
-        if (declared == null) return restricted;
-        for (String perm : declared) {
-            if (perm == null) continue;
-            if (!isDangerousPermission(act, perm)) continue;
-            if (isDeniedAndNoRationale(act, perm)) {
-                restricted.add(getPermissionLabel(act, perm));
-            }
-        }
-        return restricted;
-    }
-
-    private static String[] getDeclaredPermissions(Context ctx) {
-        try {
-            PackageInfo info =
-                    ctx.getPackageManager()
-                            .getPackageInfo(ctx.getPackageName(), PackageManager.GET_PERMISSIONS);
-            return info.requestedPermissions;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static boolean isDangerousPermission(Context ctx, String perm) {
-        try {
-            PermissionInfo info = ctx.getPackageManager().getPermissionInfo(perm, 0);
-            if (info == null) return false;
-            int base = info.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE;
-            return base == PermissionInfo.PROTECTION_DANGEROUS;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private static boolean isDeniedAndNoRationale(Activity act, String perm) {
-        try {
-            if (act.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) return false;
-            return !ActivityCompat.shouldShowRequestPermissionRationale(act, perm);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private static String getPermissionLabel(Context ctx, String perm) {
-        try {
-            PermissionInfo info = ctx.getPackageManager().getPermissionInfo(perm, 0);
-            if (info != null) {
-                CharSequence label = info.loadLabel(ctx.getPackageManager());
-                if (label != null && label.length() > 0) return label.toString();
-            }
-        } catch (Exception ignored) {
-        }
-        int dot = perm.lastIndexOf('.');
-        return dot >= 0 ? perm.substring(dot + 1) : perm;
+        List<String> needed = getDeniedPerms(act);
+        if (needed.isEmpty()) return false;
+        ActivityCompat.requestPermissions(act, needed.toArray(new String[0]), reqCode);
+        return true;
     }
 
     public static boolean hasStorageManager() {
@@ -217,10 +110,14 @@ public final class PermissionManager {
 
     public static boolean requestBatteryExemption(Activity act) {
         if (act == null || hasBatteryExemption(act)) return false;
-        Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-        i.setData(Uri.parse("package:" + act.getPackageName()));
-        act.startActivity(i);
-        return true;
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(Uri.parse("package:" + act.getPackageName()));
+            act.startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static boolean requestBatteryExemptionCompat(Context ctx) {

@@ -28,7 +28,7 @@ export async function builderRoutes(app: FastifyInstance) {
         tags: ['builder'],
         summary: 'Build a customized APK',
         description:
-          'Starts an APK build from the Android template. Multipart form fields: serverUrl, homePageUrl, appName, v1Enabled, v2Enabled, v3Enabled, v31Enabled, v1Alias and the optional appIcon image file. The build runs asynchronously, poll /api/builder/status for progress.',
+          'Starts an APK build from the Android template. Multipart form fields: serverUrl, homePageUrl, appName, v1Enabled, v2Enabled, v3Enabled, v31Enabled, v1Alias, optional cap_<capability> toggles (false disables that engine feature) and the optional appIcon image file. The build runs asynchronously, poll /api/builder/status for progress.',
       }),
       preHandler: builderAccess,
       config: { rateLimit: { max: 20, timeWindow: '1 hour' } },

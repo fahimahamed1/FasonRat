@@ -3,7 +3,6 @@ import { useOutletContext } from 'react-router-dom';
 import { useDeviceData } from '@/models/devices/hooks';
 import { onTypedEvent } from '@/lib/socket-client';
 import type { DeviceOutletContext, PermissionEntry } from '@/shared/types';
-import { useAutoFetch } from '@/hooks/useAutoFetch';
 import { useRefreshShortcut } from '@/hooks/useRefreshShortcut';
 import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import {
@@ -379,13 +378,9 @@ export default function PermissionsPage() {
     [send],
   );
 
-  useAutoFetch({
-    hasData: permissions.length > 0,
-    commandStatus,
-    fetchFn: async () => {
-      if (online) await fetchPermissions();
-    },
-  });
+  useEffect(() => {
+    if (online) fetchPermissions();
+  }, [online, fetchPermissions]);
 
   useVisiblePolling(
     () => {
@@ -653,7 +648,6 @@ export default function PermissionsPage() {
             </div>
           )}
 
-          {}
           {data.history.length > 0 && (
             <SectionCard
               title="Permission History"

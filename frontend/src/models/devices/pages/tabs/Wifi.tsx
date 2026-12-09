@@ -207,7 +207,6 @@ export default function WifiPage() {
 
   useEffect(() => {
     if (online) fetchWifiState();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
   useEffect(() => {
@@ -275,7 +274,6 @@ export default function WifiPage() {
       clientId,
     );
     return unsub;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
 
   useRefreshShortcut(scanWifi);

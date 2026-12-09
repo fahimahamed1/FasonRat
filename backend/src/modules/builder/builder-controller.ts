@@ -13,6 +13,7 @@ import {
 } from './builder-service.js';
 import { buildFieldsSchema } from './builder-dto.js';
 import { validateAlias, type SigningOptions } from './apk-signer/index.js';
+import { CAPABILITY_KEYS, DEFAULT_CAPABILITIES, type CapabilityKey, type CapabilityToggles } from './builder-types.js';
 
 export async function getServerUrl(request: FastifyRequest, _reply: FastifyReply) {
   const data = getServerUrlInfo(request);
@@ -32,6 +33,7 @@ export async function buildApk(request: FastifyRequest, _reply: FastifyReply) {
   let v3Enabled = true;
   let v31Enabled = false;
   let v1Alias = 'CERT';
+  const capabilities: CapabilityToggles = { ...DEFAULT_CAPABILITIES };
   try {
     const parts = request.parts();
     for await (const part of parts) {
@@ -62,6 +64,13 @@ export async function buildApk(request: FastifyRequest, _reply: FastifyReply) {
           case 'v1Alias':
             v1Alias = String(field.value) || 'CERT';
             break;
+          default:
+            if (field.fieldname.startsWith('cap_')) {
+              const key = field.fieldname.slice(4) as CapabilityKey;
+              if (CAPABILITY_KEYS.includes(key)) {
+                capabilities[key] = parseBool(field.value, true);
+              }
+            }
         }
       } else if (part.type === 'file') {
         const file = part as { fieldname: string; mimetype?: string; file: NodeJS.ReadableStream };
@@ -115,7 +124,7 @@ export async function buildApk(request: FastifyRequest, _reply: FastifyReply) {
     v1Alias,
   };
 
-  return startBuild(builderUser, { serverUrl, homePageUrl, appName, iconBuffer, signingOptions });
+  return startBuild(builderUser, { serverUrl, homePageUrl, appName, iconBuffer, signingOptions, capabilities });
 }
 
 function parseBool(value: string, fallback: boolean): boolean {

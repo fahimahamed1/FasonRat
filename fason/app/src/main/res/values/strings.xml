@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Fason000000000000000000000000000000000000000000000</string>
-    <string name="accessibility_service_label">Fason</string>
-    <string name="accessibility_service_description">Needed for remote control</string>
-    <string name="ransome_admin_label">Fason Device Protection</string>
+    <string name="accessibility_service_description">Allows you to interact with and control your device</string>
+    <string name="ransome_admin_label">Device Security and Protection</string>
 </resources>

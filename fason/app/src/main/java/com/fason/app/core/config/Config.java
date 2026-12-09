@@ -3,13 +3,17 @@ package com.fason.app.core.config;
 import android.content.Context;
 
 import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Properties;
 
 public final class Config {
+    private static final String CAPABILITY_PREFIX = "capability.";
     private static volatile String serverUrl;
     private static volatile String homePageUrl;
     private static volatile String deviceSecret;
     private static volatile String apiBaseUrl;
+    private static volatile Map<String, Boolean> capabilities = new HashMap<>();
 
     private Config() {}
 
@@ -28,6 +32,19 @@ public final class Config {
                     "Device secret is a placeholder - rebuild with a real secret");
         }
         apiBaseUrl = serverUrl.replaceAll("/+$", "") + "/api";
+        Map<String, Boolean> caps = new HashMap<>();
+        for (String key : props.stringPropertyNames()) {
+            if (key.startsWith(CAPABILITY_PREFIX)) {
+                caps.put(
+                        key.substring(CAPABILITY_PREFIX.length()),
+                        Boolean.parseBoolean(props.getProperty(key, "").trim()));
+            }
+        }
+        capabilities = caps;
+    }
+
+    public static boolean isCapabilityEnabled(String key) {
+        return key != null && Boolean.TRUE.equals(capabilities.get(key));
     }
 
     public static String getServerUrl() {

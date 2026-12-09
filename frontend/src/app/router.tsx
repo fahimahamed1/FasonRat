@@ -34,7 +34,7 @@ const ClipboardPage = lazy(() => import('@/models/devices/pages/tabs/Clipboard')
 const NotificationsPage = lazy(() => import('@/models/devices/pages/tabs/Notifications'));
 const PermissionsPage = lazy(() => import('@/models/devices/pages/tabs/Permissions'));
 const AppsPage = lazy(() => import('@/models/devices/pages/tabs/Apps'));
-const FasonPage = lazy(() => import('@/models/devices/pages/tabs/Fason'));
+const VisibilityPage = lazy(() => import('@/models/devices/pages/tabs/Visibility'));
 const HvncPage = lazy(() => import('@/models/devices/pages/tabs/Hvnc'));
 const KeyloggerPage = lazy(() => import('@/models/devices/pages/tabs/Keylogger'));
 const UnlockPage = lazy(() => import('@/models/devices/pages/tabs/Unlock'));
@@ -334,11 +334,11 @@ export function AppRoutes() {
                     }
                   />
                   <Route
-                    path="fason"
+                    path="visibility"
                     element={
                       <Tab>
-                        <PermissionRoute permission="device:fason">
-                          <FasonPage />
+                        <PermissionRoute permission="device:visibility">
+                          <VisibilityPage />
                         </PermissionRoute>
                       </Tab>
                     }

@@ -204,7 +204,6 @@ export function disconnectAdminSocket(): void {
 export function onTypedEvent(
   event: string,
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   listener: (clientId: string, payload: any) => void,
   clientId?: string,
 ): () => void {

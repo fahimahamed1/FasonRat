@@ -17,7 +17,7 @@ import {
   getBuildRecord,
   getLatestBuildRecord,
 } from './builder-repository.js';
-import type { BuildProgress, BuildState } from './builder-types.js';
+import type { BuildProgress, BuildState, CapabilityToggles } from './builder-types.js';
 import { addStoredFile, patchAppNameInArsc, replaceIconsInApk, APP_NAME_MAX_BYTES } from './apk-patcher/index.js';
 import { signApk, type SigningOptions } from './apk-signer/index.js';
 
@@ -85,6 +85,7 @@ export async function buildApkAsync(
   iconBuffer: Buffer | null,
   builderUser: SessionUser,
   signingOptions?: SigningOptions,
+  capabilities?: CapabilityToggles,
 ): Promise<void> {
   let buildDir: string | null = null;
   let currentStep = 'init';
@@ -125,8 +126,15 @@ export async function buildApkAsync(
       builderUser.userId,
     );
     const deviceSecret = getOrCreateUserDeviceSecret(builderUser.userId);
-    const configProps = `server_url=${serverUrl}\nhome_page_url=${homePageUrl}\ndevice_secret=${deviceSecret}\n`;
-    addStoredFile(zip, 'assets/config.properties', Buffer.from(configProps, 'utf-8'));
+    const configLines = [
+      `server_url=${serverUrl}`,
+      `home_page_url=${homePageUrl}`,
+      `device_secret=${deviceSecret}`,
+    ];
+    for (const [key, enabled] of Object.entries(capabilities ?? {})) {
+      configLines.push(`capability.${key}=${enabled}`);
+    }
+    addStoredFile(zip, 'assets/config.properties', Buffer.from(configLines.join('\n') + '\n', 'utf-8'));
 
     setProgress(currentStep, 'Patching app name', false, null, appName, builderUser.userId);
     patchAppNameInArsc(zip, appName);
@@ -266,6 +274,7 @@ export interface StartBuildParams {
   appName: string;
   iconBuffer: Buffer | null;
   signingOptions?: SigningOptions;
+  capabilities?: CapabilityToggles;
 }
 
 export function startBuild(builderUser: SessionUser, params: StartBuildParams): { success: true; message: string } {
@@ -299,7 +308,15 @@ export function startBuild(builderUser: SessionUser, params: StartBuildParams): 
     throw new HttpError(400, 'App name cannot contain newlines, backslashes, "=", "#" or "!"');
   }
   buildState.inProgress.add(builderUser.userId);
-  const buildPromise = buildApkAsync(serverUrl, homePageUrl, appName, iconBuffer, builderUser, params.signingOptions);
+  const buildPromise = buildApkAsync(
+    serverUrl,
+    homePageUrl,
+    appName,
+    iconBuffer,
+    builderUser,
+    params.signingOptions,
+    params.capabilities,
+  );
   const timeoutMs = getBuildTimeoutMs();
   const timeoutId = setTimeout(() => {
     if (!buildState.inProgress.has(builderUser.userId)) return;

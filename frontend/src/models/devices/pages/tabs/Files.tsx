@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo, createElement } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useDeviceData } from '@/models/devices/hooks';
 import { onTypedEvent } from '@/lib/socket-client';
@@ -28,7 +28,6 @@ import {
   Folder,
   FileText,
   FileImage,
-  File,
   Search,
   Info,
   Copy,
@@ -78,6 +77,10 @@ interface FilesPayload {
 
 type SortKey = 'name' | 'size' | 'date';
 type ViewMode = 'list' | 'grid';
+type MenuSource = 'row' | 'button';
+
+const MENU_WIDTH = 192;
+const MENU_OFFSET = 4;
 
 function formatDate(ts: number | string): string {
   const d = new Date(typeof ts === 'string' ? parseInt(ts) : ts);
@@ -89,6 +92,10 @@ function formatDateTime(ts: number | string): string {
   const d = new Date(typeof ts === 'string' ? parseInt(ts) : ts);
   if (isNaN(d.getTime())) return '';
   return d.toLocaleString();
+}
+
+function TypeIcon({ name, image, className }: { name: string; image: boolean; className?: string }) {
+  return createElement(image ? FileImage : getFileIcon(name), { className });
 }
 
 function buildBreadcrumbs(path: string, root: string): { label: string; path: string }[] {
@@ -154,7 +161,7 @@ export default function FilesPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [downloading, setDownloading] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<Record<string, number>>({});
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; file: FileEntry } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; file: FileEntry; source: MenuSource } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -726,16 +733,27 @@ export default function FilesPage() {
         if (isText && !file.encrypted) {
           readTextFile(file);
         } else {
-          downloadFile(file);
+          setSelectedFile(file);
+          setModal('preview');
         }
       }
     },
-    [navigateTo, downloadFile, readTextFile, requestThumbnail],
+    [navigateTo, readTextFile, requestThumbnail],
   );
 
   const handleContextMenu = useCallback((e: React.MouseEvent, file: FileEntry) => {
     e.preventDefault();
-    setContextMenu({ x: e.clientX, y: e.clientY, file });
+    setContextMenu({ x: e.clientX, y: e.clientY, file, source: 'row' });
+  }, []);
+
+  const openActionsMenu = useCallback((e: React.MouseEvent, file: FileEntry) => {
+    e.stopPropagation();
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setContextMenu((prev) =>
+      prev && prev.source === 'button' && prev.file.path === file.path
+        ? null
+        : { x: rect.right - MENU_WIDTH, y: rect.bottom + MENU_OFFSET, file, source: 'button' },
+    );
   }, []);
 
   useEffect(() => {
@@ -815,6 +833,8 @@ export default function FilesPage() {
 
   const busy = uploading || searching;
   const selectedCount = selectedSet.size;
+  const previewIsImage =
+    !!selectedFile && !selectedFile.encrypted && getFileCategory(selectedFile.name) === 'image';
 
   return (
     <div
@@ -1207,30 +1227,18 @@ export default function FilesPage() {
                       {file.lastModified ? formatDate(file.lastModified) : ''}
                     </div>
                     <div className="flex w-8 items-center justify-end">
-                      <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                        {!file.isDir && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              downloadFile(file);
-                            }}
-                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary"
-                            data-tooltip="Download"
-                          >
-                            <Download className="h-3 w-3" />
-                          </button>
+                      <button
+                        onClick={(e) => openActionsMenu(e, file)}
+                        className={cn(
+                          'rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary',
+                          contextMenu?.source === 'button' &&
+                            contextMenu?.file.path === file.path &&
+                            'bg-muted text-primary',
                         )}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setContextMenu({ x: e.clientX, y: e.clientY, file });
-                          }}
-                          className="rounded p-1 text-muted-foreground hover:bg-muted"
-                          data-tooltip="More actions"
-                        >
-                          <MoreVertical className="h-3 w-3" />
-                        </button>
-                      </div>
+                        data-tooltip="More actions"
+                      >
+                        <MoreVertical className="h-3 w-3" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -1268,11 +1276,21 @@ export default function FilesPage() {
                       className="opacity-0 transition-opacity group-hover:opacity-100"
                     />
                   </div>
-                  {file.encrypted && (
-                    <div className="absolute right-1.5 top-1.5 z-10">
-                      <Lock className="h-3 w-3 text-warning" />
-                    </div>
-                  )}
+                  <div className="absolute right-1.5 top-1.5 z-10 flex items-center gap-1">
+                    {file.encrypted && <Lock className="h-3 w-3 text-warning" />}
+                    <button
+                      onClick={(e) => openActionsMenu(e, file)}
+                      className={cn(
+                        'rounded bg-card/80 p-1 text-muted-foreground hover:bg-muted hover:text-primary',
+                        contextMenu?.source === 'button' &&
+                          contextMenu?.file.path === file.path &&
+                          'bg-muted text-primary',
+                      )}
+                      data-tooltip="More actions"
+                    >
+                      <MoreVertical className="h-3 w-3" />
+                    </button>
+                  </div>
                   <div className="mb-2 flex aspect-square items-center justify-center overflow-hidden rounded bg-inset">
                     {isImage && thumbFileId ? (
                       <AuthImage
@@ -1305,14 +1323,18 @@ export default function FilesPage() {
           role="menu"
           className="fixed z-50 w-48 rounded-md border border-hairline bg-popover py-1 text-xs shadow-elevation-3"
           style={{
-            left: Math.min(contextMenu.x, window.innerWidth - 200),
-            top: Math.min(contextMenu.y, window.innerHeight - 300),
+            left: Math.max(8, Math.min(contextMenu.x, window.innerWidth - MENU_WIDTH - 8)),
+            top: Math.max(8, Math.min(contextMenu.y, window.innerHeight - 300)),
           }}
           onClick={(e) => e.stopPropagation()}
         >
           <button
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted"
-            onClick={() => openFile(contextMenu.file)}
+            onClick={() => {
+              const target = contextMenu.file;
+              setContextMenu(null);
+              openFile(target);
+            }}
           >
             {contextMenu.file.isDir ? <FolderOpen className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
             {contextMenu.file.isDir ? 'Open' : 'Preview'}
@@ -1600,25 +1622,34 @@ export default function FilesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FileImage className="h-4 w-4" />
-              {selectedFile?.name}
+              <TypeIcon name={selectedFile?.name || ''} image={previewIsImage} className="h-4 w-4" />
+              <span className="truncate">{selectedFile?.name}</span>
+              {selectedFile?.encrypted && (
+                <Badge variant="warning" className="shrink-0 text-[9px]" dot={false}>
+                  <Lock className="h-2.5 w-2.5" />
+                </Badge>
+              )}
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
             {selectedFile && (
               <div className="flex flex-col items-center gap-3">
                 <div className="flex max-h-[60vh] w-full items-center justify-center overflow-hidden rounded-lg bg-inset">
-                  {(() => {
-                    const thumbId = thumbnailCache.get(selectedFile.path);
-                    if (!thumbId) return <FileImage className="h-12 w-12 text-muted-foreground/40" />;
-                    return (
-                      <AuthImage
-                        src={`/api/files/downloads/${clientId}/${thumbId}`}
-                        alt={selectedFile.name}
-                        className="max-h-[60vh] max-w-full object-contain"
-                      />
-                    );
-                  })()}
+                  {previewIsImage ? (
+                    (() => {
+                      const thumbId = thumbnailCache.get(selectedFile.path);
+                      if (!thumbId) return <FileImage className="h-12 w-12 text-muted-foreground/40" />;
+                      return (
+                        <AuthImage
+                          src={`/api/files/downloads/${clientId}/${thumbId}`}
+                          alt={selectedFile.name}
+                          className="max-h-[60vh] max-w-full object-contain"
+                        />
+                      );
+                    })()
+                  ) : (
+                    <TypeIcon name={selectedFile.name} image={previewIsImage} className="h-12 w-12 text-muted-foreground/40" />
+                  )}
                 </div>
                 <div className="flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
                   <span>{formatBytes(selectedFile.size || 0)}</span>

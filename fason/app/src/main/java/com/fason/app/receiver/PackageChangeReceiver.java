@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import com.fason.app.core.config.Capabilities;
 import com.fason.app.core.network.SocketClient;
 
 import org.json.JSONObject;
@@ -15,6 +16,7 @@ public final class PackageChangeReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null || intent.getData() == null) return;
+        if (!Capabilities.enabled(Capabilities.APPS)) return;
         String action = intent.getAction();
         if (action == null) return;
         String packageName = intent.getData().getSchemeSpecificPart();

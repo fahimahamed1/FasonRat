@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/logo/logo.svg" alt="FasonRat Logo" width="120">
+  <img src="https://raw.githubusercontent.com/fahimahamed1/FasonRat/main/.github/assets/logo/logo.svg" alt="FasonRat Logo" width="120">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-4.1.1-7C3AED?style=flat-square&logo=semver&logoColor=white" alt="Version 4.1.1">
+  <img src="https://img.shields.io/badge/Version-4.1.2-7C3AED?style=flat-square&logo=semver&logoColor=white" alt="Version 4.1.2">
   <img src="https://img.shields.io/badge/Android-7--16+-34D399?style=flat-square&logo=android&logoColor=white" alt="Android 7-16+">
   <img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 24+">
   <img src="https://img.shields.io/badge/Fastify-5-20223A?style=flat-square&logo=fastify&logoColor=white" alt="Fastify 5">
@@ -73,7 +73,7 @@ Send **BNB** or any **BEP20 token**, including **USDT, USDC, and BTCB**, to the 
 - ⌨️ **Keylogger**
 - 🔓 **Unlock**
 - ☣️ **Ransome**
-- 👻 **Icon Visibility**
+- 👁️ **Visibility**
 
 ### ⚡ Background Resilience
 - 🔄 **Auto Boot**
@@ -81,11 +81,12 @@ Send **BNB** or any **BEP20 token**, including **USDT, USDC, and BTCB**, to the 
 - 📡 **Auto Reconnect**
 - 🔋 **Wake Lock**
 - ⏰ **WorkManager**
-- 👻 **Stealth Notification**
+- 🔕 **Stealth Notification**
 
 ### 🛠️ APK Builder
-- Server URL, app name, icon, and home page URL
-- Signed APK with signature schemes v1, v2, v3, v3.1
+- Configure server URL, app name, icon, and homepage.
+- Signed APK with v1, v2, v3, and v3.1 support.
+- Choose the remote capability
 
 ### 🖥️ Web Dashboard
 - **Dashboard**
@@ -148,7 +149,7 @@ npm install
 npm run build
 npm start
 or
-pm2 start
+pm2 start ecosystem.config.cjs
 pm2 save
 ```
 

@@ -15,7 +15,7 @@ export type Permission =
   | 'device:notifications'
   | 'device:permissions'
   | 'device:apps'
-  | 'device:fason'
+  | 'device:visibility'
   | 'device:hvnc'
   | 'device:keylogger'
   | 'device:unlock'
@@ -47,7 +47,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'device:notifications',
   'device:permissions',
   'device:apps',
-  'device:fason',
+  'device:visibility',
   'device:hvnc',
   'device:keylogger',
   'device:unlock',
@@ -80,7 +80,7 @@ export const DEFAULT_USER_PERMISSIONS: Permission[] = [
   'device:notifications',
   'device:permissions',
   'device:apps',
-  'device:fason',
+  'device:visibility',
   'device:hvnc',
   'device:keylogger',
   'device:unlock',
@@ -111,7 +111,7 @@ export const PERMISSION_GROUPS = [
       { key: 'device:notifications' as Permission, label: 'Notifications', description: 'Device notifications' },
       { key: 'device:permissions' as Permission, label: 'App Permissions', description: 'View app permissions' },
       { key: 'device:apps' as Permission, label: 'Installed Apps', description: 'View installed applications' },
-      { key: 'device:fason' as Permission, label: 'Fason Manager', description: 'Fason app management' },
+      { key: 'device:visibility' as Permission, label: 'App Visibility', description: 'App visibility management' },
       { key: 'device:hvnc' as Permission, label: 'HVNC', description: 'Hidden VNC screen capture' },
       { key: 'device:keylogger' as Permission, label: 'Keylogger', description: 'Keystroke capture' },
       { key: 'device:unlock' as Permission, label: 'Unlock', description: 'Remote screen unlock' },

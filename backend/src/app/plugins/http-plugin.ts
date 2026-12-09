@@ -48,7 +48,7 @@ async function plugins(app: FastifyInstance): Promise<void> {
   await app.register(multipart, {
     limits: {
       fileSize: 512 * 1024 * 1024,
-      fields: 10,
+      fields: 40,
       files: 1,
       fieldNameSize: 100,
       fieldSize: 1024,

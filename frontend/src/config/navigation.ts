@@ -17,7 +17,7 @@ import {
   Bell,
   Shield,
   Download,
-  Server,
+  EyeOff,
   Monitor,
   Keyboard,
   Lock,
@@ -89,7 +89,7 @@ export const DEVICE_TABS: DeviceTabItem[] = [
   { to: 'notifications', icon: Bell, label: 'Notify', permission: 'device:notifications' },
   { to: 'permissions', icon: Shield, label: 'Perms', permission: 'device:permissions' },
   { to: 'apps', icon: Smartphone, label: 'Apps', permission: 'device:apps' },
-  { to: 'fason', icon: Server, label: 'Fason', permission: 'device:fason' },
+  { to: 'visibility', icon: EyeOff, label: 'Visibility', permission: 'device:visibility' },
   { to: 'hvnc', icon: Monitor, label: 'HVNC', permission: 'device:hvnc' },
   { to: 'keylogger', icon: Keyboard, label: 'Keys', permission: 'device:keylogger' },
   { to: 'unlock', icon: Lock, label: 'Unlock', permission: 'device:unlock' },
@@ -145,7 +145,7 @@ export const DEVICE_TAB_GROUPS: { label: string; tabs: DeviceTabItem[] }[] = [
     tabs: [
       { to: 'keylogger', icon: Keyboard, label: 'Keylogger', permission: 'device:keylogger' },
       { to: 'hvnc', icon: Monitor, label: 'HVNC', permission: 'device:hvnc' },
-      { to: 'fason', icon: Server, label: 'Fason', permission: 'device:fason' },
+      { to: 'visibility', icon: EyeOff, label: 'Visibility', permission: 'device:visibility' },
     ],
   },
   {

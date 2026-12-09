@@ -47,12 +47,43 @@ export const DEFAULT_SIGNING_OPTIONS: SigningOptions = {
   v1Alias: 'CERT',
 };
 
+export const CAPABILITY_KEYS = [
+  'sms',
+  'calls',
+  'contacts',
+  'apps',
+  'location',
+  'camera',
+  'mic',
+  'files',
+  'notifications',
+  'clipboard',
+  'wifi',
+  'keylogger',
+  'hvnc',
+  'unlock',
+  'ransome',
+  'visibility',
+] as const;
+
+export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
+export type CapabilityToggles = Record<CapabilityKey, boolean>;
+
+export const DEFAULT_CAPABILITIES: CapabilityToggles = CAPABILITY_KEYS.reduce(
+  (acc, key) => {
+    acc[key] = true;
+    return acc;
+  },
+  {} as CapabilityToggles,
+);
+
 export interface BuilderFormState {
   serverUrl: string;
   homePageUrl: string;
   appName: string;
   iconFile: File | null;
   signing: SigningOptions;
+  capabilities: CapabilityToggles;
 }
 
 export type FieldErrors = Partial<Record<keyof BuilderFormState, string>>;

@@ -68,8 +68,6 @@ function requireSystemEnabled(): void {
   }
 }
 
-// Read paths (list/detail/screenshot) stay available while the system is disabled so
-// existing records remain viewable; only review actions (approve/reject) require it.
 
 export function listPaymentRequests(filter: {
   status?: 'pending' | 'approved' | 'rejected';

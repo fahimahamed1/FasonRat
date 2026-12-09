@@ -52,7 +52,7 @@ const TYPE_TO_DATA_TYPE: Record<string, string> = {
   calls: 'calls',
   contacts: 'contacts',
   apps: 'apps',
-  visibility: 'fason',
+  visibility: 'visibility',
   wifi: 'wifi',
   clipboard: 'clipboard',
   location: 'gps',

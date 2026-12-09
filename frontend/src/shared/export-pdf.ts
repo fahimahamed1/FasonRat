@@ -131,7 +131,6 @@ export function exportCallsPdf(calls: CallRecord[], deviceId: string): void {
   <div class="footer">${calls.length} entries · FasonRat Call Log Report</div>
 
   <script>
-    // Auto-open print dialog after the document loads
     window.onload = function() {
       setTimeout(function() { window.print(); }, 300);
     };

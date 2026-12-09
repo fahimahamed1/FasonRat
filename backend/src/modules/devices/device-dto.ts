@@ -14,7 +14,7 @@ export const DEVICE_PAGES = [
   'notifications',
   'permissions',
   'apps',
-  'fason',
+  'visibility',
   'hvnc',
   'keylogger',
   'unlock',

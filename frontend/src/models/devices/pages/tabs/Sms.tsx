@@ -427,7 +427,6 @@ export default function SmsPage() {
   }, [conversations, deferredSearch, filter, settings.blocklist]);
 
   const convListRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line react-hooks/incompatible-library
   const convVirtualizer = useVirtualizer({
     count: filteredConversations.length,
     getScrollElement: () => convListRef.current,

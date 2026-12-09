@@ -75,7 +75,7 @@ CREATE TABLE `clients` (
 	`device_model` text,
 	`device_brand` text,
 	`device_version` text,
-	`fason_hidden` integer DEFAULT false,
+	`visibility_hidden` integer DEFAULT false,
 	`camera_permission` integer DEFAULT false,
 	`current_path` text DEFAULT '',
 	`gps_interval` integer DEFAULT 0,

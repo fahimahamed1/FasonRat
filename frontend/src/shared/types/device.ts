@@ -12,7 +12,7 @@ export interface ClientDevice {
   firstSeen: string;
   lastSeen: string;
   reconnectCount: number;
-  fasonHidden: boolean;
+  visibilityHidden: boolean;
   cameraPermission: boolean;
   currentPath: string;
   gpsInterval: number;

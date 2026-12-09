@@ -22,7 +22,7 @@ import {
 } from '@/models/devices/components/shared';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Slider } from '@/components/ui/slider';
 import JMuxer from 'jmuxer';
 import {
@@ -220,6 +220,7 @@ export default function CameraPage() {
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState<Set<number>>(new Set());
   const [selectedVideos, setSelectedVideos] = useState<Set<number>>(new Set());
+  const [tab, setTab] = useState<'capture' | 'stream' | 'media'>('capture');
 
   const [visiblePhotoCount, setVisiblePhotoCount] = useState(CAMERA_PAGE_SIZE);
   const [visibleVideoCount, setVisibleVideoCount] = useState(CAMERA_PAGE_SIZE);
@@ -1120,6 +1121,7 @@ export default function CameraPage() {
   }, []);
 
   const busy = capturing || recording || streaming || switching;
+  const activeTab = streaming ? 'stream' : capturing || recording ? 'capture' : tab;
   const camOptions = cameras.map((c) => ({ value: c.id, label: c.name || `Camera ${c.id}` }));
   const currentCam = cameras.find((c) => c.id === streamCamId);
   const combinedError = fatalError || (error ? error : null);
@@ -1198,244 +1200,454 @@ export default function CameraPage() {
         />
       ) : (
         <>
-          <SectionCard title="Capture & Record" icon={CameraIcon}>
-            <div className="space-y-3">
-              {cameras.length > 1 && (
-                <Tabs>
-                  <TabsList variant="pill">
-                    {cameras.map((c) => (
-                      <TabsTrigger
-                        key={c.id}
-                        variant="pill"
-                        active={captureCamId === c.id}
-                        onClick={() => setCaptureCamId(c.id)}
-                      >
-                        {c.name || `Camera ${c.id}`}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-              )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                <Field label="Camera">
-                  <Select
-                    value={captureCamId}
-                    onChange={(e) => setCaptureCamId(Number(e.target.value))}
-                    disabled={busy || !online}
-                    options={camOptions}
-                    className="h-8 text-xs"
-                  />
-                </Field>
-                <Field label="Flash">
-                  <Select
-                    value={flash}
-                    onChange={(e) => setFlash(e.target.value)}
-                    disabled={busy || !online}
-                    options={FLASH_OPTIONS}
-                    className="h-8 text-xs"
-                  />
-                </Field>
-                <Field label="Photo Quality">
-                  <Select
-                    value={photoQuality}
-                    onChange={(e) => setPhotoQuality(e.target.value)}
-                    disabled={busy || !online}
-                    options={PHOTO_QUALITY_OPTIONS}
-                    className="h-8 text-xs"
-                  />
-                </Field>
-                <Field label="Video Quality">
-                  <Select
-                    value={videoQuality}
-                    onChange={(e) => setVideoQuality(e.target.value)}
-                    disabled={busy || !online}
-                    options={VIDEO_QUALITY_OPTIONS}
-                    className="h-8 text-xs"
-                  />
-                </Field>
-                <Field label="Audio">
-                  <Select
-                    value={audio ? 'on' : 'off'}
-                    onChange={(e) => setAudio(e.target.value === 'on')}
-                    disabled={busy || !online}
-                    options={[
-                      { value: 'on', label: 'On' },
-                      { value: 'off', label: 'Off' },
-                    ]}
-                    className="h-8 text-xs"
-                  />
-                </Field>
-              </div>
-              <div className="flex gap-2 flex-wrap pt-2 border-t border-hairline">
-                <Button onClick={capture} disabled={busy || !online} size="sm" loading={capturing}>
-                  {!capturing && <ImageIcon className="h-4 w-4" />}
-                  {capturing ? 'Capturing...' : 'Capture Photo'}
-                </Button>
-                {recording ? (
-                  <Button onClick={stopRecord} variant="destructive" size="sm">
-                    <Square className="h-4 w-4 fill-current" />
-                    Stop · <span className="tabular-nums">{formatDuration(recordDuration)}</span>
-                  </Button>
-                ) : (
-                  <Button onClick={startRecord} disabled={busy || !online} variant="outline" size="sm">
-                    <Video className="h-4 w-4" /> Start Recording
-                  </Button>
-                )}
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Live Stream" icon={Radio}>
-            {!streaming ? (
-              <div className="space-y-3">
-                {cameras.length > 1 && (
-                  <Tabs>
-                    <TabsList variant="pill">
-                      {cameras.map((c) => (
-                        <TabsTrigger
-                          key={c.id}
-                          variant="pill"
-                          active={streamCamId === c.id}
-                          onClick={() => setStreamCamId(c.id)}
+          <Tabs>
+            <TabsList variant="pill">
+              <TabsTrigger
+                variant="pill"
+                active={activeTab === 'capture'}
+                onClick={() => !busy && setTab('capture')}
+                disabled={busy && activeTab !== 'capture'}
+              >
+                <CameraIcon className="h-3 w-3" /> Capture & Record
+              </TabsTrigger>
+              <TabsTrigger
+                variant="pill"
+                active={activeTab === 'stream'}
+                onClick={() => !busy && setTab('stream')}
+                disabled={busy && activeTab !== 'stream'}
+              >
+                <Radio className="h-3 w-3" /> Live Stream
+              </TabsTrigger>
+              <TabsTrigger
+                variant="pill"
+                active={activeTab === 'media'}
+                onClick={() => !busy && setTab('media')}
+                disabled={busy && activeTab !== 'media'}
+              >
+                <ImageIcon className="h-3 w-3" /> Media
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent>
+              {activeTab === 'capture' && (
+                <SectionCard title="Capture & Record" icon={CameraIcon}>
+                  <div className="space-y-3">
+                    {cameras.length > 1 && (
+                      <Tabs>
+                        <TabsList variant="pill">
+                          {cameras.map((c) => (
+                            <TabsTrigger
+                              key={c.id}
+                              variant="pill"
+                              active={captureCamId === c.id}
+                              onClick={() => setCaptureCamId(c.id)}
+                            >
+                              {c.name || `Camera ${c.id}`}
+                            </TabsTrigger>
+                          ))}
+                        </TabsList>
+                      </Tabs>
+                    )}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                      <Field label="Camera">
+                        <Select
+                          value={captureCamId}
+                          onChange={(e) => setCaptureCamId(Number(e.target.value))}
                           disabled={busy || !online}
+                          options={camOptions}
+                          className="h-8 text-xs"
+                        />
+                      </Field>
+                      <Field label="Flash">
+                        <Select
+                          value={flash}
+                          onChange={(e) => setFlash(e.target.value)}
+                          disabled={busy || !online}
+                          options={FLASH_OPTIONS}
+                          className="h-8 text-xs"
+                        />
+                      </Field>
+                      <Field label="Photo Quality">
+                        <Select
+                          value={photoQuality}
+                          onChange={(e) => setPhotoQuality(e.target.value)}
+                          disabled={busy || !online}
+                          options={PHOTO_QUALITY_OPTIONS}
+                          className="h-8 text-xs"
+                        />
+                      </Field>
+                      <Field label="Video Quality">
+                        <Select
+                          value={videoQuality}
+                          onChange={(e) => setVideoQuality(e.target.value)}
+                          disabled={busy || !online}
+                          options={VIDEO_QUALITY_OPTIONS}
+                          className="h-8 text-xs"
+                        />
+                      </Field>
+                      <Field label="Audio">
+                        <Select
+                          value={audio ? 'on' : 'off'}
+                          onChange={(e) => setAudio(e.target.value === 'on')}
+                          disabled={busy || !online}
+                          options={[
+                            { value: 'on', label: 'On' },
+                            { value: 'off', label: 'Off' },
+                          ]}
+                          className="h-8 text-xs"
+                        />
+                      </Field>
+                    </div>
+                    <div className="flex gap-2 flex-wrap pt-2 border-t border-hairline">
+                      <Button onClick={capture} disabled={busy || !online} size="sm" loading={capturing}>
+                        {!capturing && <ImageIcon className="h-4 w-4" />}
+                        {capturing ? 'Capturing...' : 'Capture Photo'}
+                      </Button>
+                      {recording ? (
+                        <Button onClick={stopRecord} variant="destructive" size="sm">
+                          <Square className="h-4 w-4 fill-current" />
+                          Stop · <span className="tabular-nums">{formatDuration(recordDuration)}</span>
+                        </Button>
+                      ) : (
+                        <Button onClick={startRecord} disabled={busy || !online} variant="outline" size="sm">
+                          <Video className="h-4 w-4" /> Start Recording
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </SectionCard>
+              )}
+            </TabsContent>
+            <TabsContent>
+              {activeTab === 'stream' && (
+                <SectionCard title="Live Stream" icon={Radio}>
+                  {!streaming ? (
+                    <div className="space-y-3">
+                      {cameras.length > 1 && (
+                        <Tabs>
+                          <TabsList variant="pill">
+                            {cameras.map((c) => (
+                              <TabsTrigger
+                                key={c.id}
+                                variant="pill"
+                                active={streamCamId === c.id}
+                                onClick={() => setStreamCamId(c.id)}
+                                disabled={busy || !online}
+                              >
+                                {c.name || `Camera ${c.id}`}
+                              </TabsTrigger>
+                            ))}
+                          </TabsList>
+                        </Tabs>
+                      )}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <Field label="Camera">
+                          <Select
+                            value={streamCamId}
+                            onChange={(e) => setStreamCamId(Number(e.target.value))}
+                            disabled={busy || !online}
+                            options={camOptions}
+                            className="h-8 text-xs"
+                          />
+                        </Field>
+                        <Field label="Resolution">
+                          <Select
+                            value={streamResolution}
+                            onChange={(e) => setStreamResolution(e.target.value)}
+                            disabled={busy || !online}
+                            options={STREAM_RESOLUTIONS.map((r) => ({ value: r.value, label: r.label }))}
+                            className="h-8 text-xs"
+                          />
+                        </Field>
+                        <Field label="Frame Rate">
+                          <Select
+                            value={streamFps}
+                            onChange={(e) => setStreamFps(Number(e.target.value))}
+                            disabled={busy || !online}
+                            options={STREAM_FPS.map((f) => ({ value: f.value, label: f.label }))}
+                            className="h-8 text-xs"
+                          />
+                        </Field>
+                        <Field label="Quality">
+                          <Select
+                            value={streamQuality}
+                            onChange={(e) => setStreamQuality(e.target.value)}
+                            disabled={busy || !online}
+                            options={STREAM_QUALITY_OPTIONS.map((q) => ({ value: q.value, label: q.label }))}
+                            className="h-8 text-xs"
+                          />
+                        </Field>
+                      </div>
+                      <div className="pt-2 border-t border-hairline">
+                        <Button onClick={startStream} disabled={busy || !online} size="sm">
+                          <Radio className="h-4 w-4" /> Start Stream
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div
+                        ref={containerRef}
+                        className="relative isolate rounded-lg overflow-hidden bg-black flex items-center justify-center border border-hairline"
+                        style={{
+                          minHeight: '300px',
+                          maxHeight: '500px',
+                          aspectRatio: displayDims ? `${displayDims.w} / ${displayDims.h}` : undefined,
+                        }}
+                      >
+                        <video
+                          ref={streamVideoRef}
+                          autoPlay
+                          muted
+                          playsInline
+                          className="absolute left-1/2 top-1/2"
+                          style={{
+                            display: hasFirstFrame ? 'block' : 'none',
+                            width: rotated ? displayDims?.h : displayDims?.w,
+                            height: rotated ? displayDims?.w : displayDims?.h,
+                            maxWidth: '100%',
+                            maxHeight: '100%',
+                            transform: `translate(-50%, -50%)${mirror ? ' scaleX(-1)' : ''} rotate(${streamRotation}deg)`,
+                            objectFit: 'contain',
+                          }}
+                        />
+                        {!hasFirstFrame && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="flex flex-col items-center gap-2 text-white/60">
+                              <div className="h-8 w-8 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                              <p className="text-xs">
+                                {mseReady ? 'Waiting for first frame...' : 'Preparing H.264 decoder...'}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                        <StreamHealthHud health={effectiveHealth} />
+                        {switching && (
+                          <Badge variant="warning" className="absolute top-2 right-2 text-[10px]" dot>
+                            Switching...
+                          </Badge>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="absolute bottom-2 right-2 bg-black/40 hover:bg-black/60 text-white"
+                          onClick={toggleFullscreen}
+                          data-tooltip="Fullscreen"
                         >
-                          {c.name || `Camera ${c.id}`}
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                  </Tabs>
-                )}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <Field label="Camera">
-                    <Select
-                      value={streamCamId}
-                      onChange={(e) => setStreamCamId(Number(e.target.value))}
-                      disabled={busy || !online}
-                      options={camOptions}
-                      className="h-8 text-xs"
-                    />
-                  </Field>
-                  <Field label="Resolution">
-                    <Select
-                      value={streamResolution}
-                      onChange={(e) => setStreamResolution(e.target.value)}
-                      disabled={busy || !online}
-                      options={STREAM_RESOLUTIONS.map((r) => ({ value: r.value, label: r.label }))}
-                      className="h-8 text-xs"
-                    />
-                  </Field>
-                  <Field label="Frame Rate">
-                    <Select
-                      value={streamFps}
-                      onChange={(e) => setStreamFps(Number(e.target.value))}
-                      disabled={busy || !online}
-                      options={STREAM_FPS.map((f) => ({ value: f.value, label: f.label }))}
-                      className="h-8 text-xs"
-                    />
-                  </Field>
-                  <Field label="Quality">
-                    <Select
-                      value={streamQuality}
-                      onChange={(e) => setStreamQuality(e.target.value)}
-                      disabled={busy || !online}
-                      options={STREAM_QUALITY_OPTIONS.map((q) => ({ value: q.value, label: q.label }))}
-                      className="h-8 text-xs"
-                    />
-                  </Field>
-                </div>
-                <div className="pt-2 border-t border-hairline">
-                  <Button onClick={startStream} disabled={busy || !online} size="sm">
-                    <Radio className="h-4 w-4" /> Start Stream
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div
-                  ref={containerRef}
-                  className="relative isolate rounded-lg overflow-hidden bg-black flex items-center justify-center border border-hairline"
-                  style={{
-                    minHeight: '300px',
-                    maxHeight: '500px',
-                    aspectRatio: displayDims ? `${displayDims.w} / ${displayDims.h}` : undefined,
-                  }}
-                >
-                  <video
-                    ref={streamVideoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className="absolute left-1/2 top-1/2"
-                    style={{
-                      display: hasFirstFrame ? 'block' : 'none',
-                      width: rotated ? displayDims?.h : displayDims?.w,
-                      height: rotated ? displayDims?.w : displayDims?.h,
-                      maxWidth: '100%',
-                      maxHeight: '100%',
-                      transform: `translate(-50%, -50%)${mirror ? ' scaleX(-1)' : ''} rotate(${streamRotation}deg)`,
-                      objectFit: 'contain',
-                    }}
-                  />
-                  {!hasFirstFrame && (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="flex flex-col items-center gap-2 text-white/60">
-                        <div className="h-8 w-8 rounded-full border-2 border-white/40 border-t-white animate-spin" />
-                        <p className="text-xs">
-                          {mseReady ? 'Waiting for first frame...' : 'Preparing H.264 decoder...'}
-                        </p>
+                          <Maximize2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-3 flex-wrap pt-2 border-t border-hairline">
+                        {cameras.length > 1 && (
+                          <Button onClick={switchCamera} variant="outline" size="sm" disabled={switching}>
+                            <RefreshCw className={`h-4 w-4 ${switching ? 'animate-spin' : ''}`} /> Switch
+                          </Button>
+                        )}
+                        <Button onClick={takeSnapshot} variant="outline" size="sm" data-tooltip="Save current frame as photo">
+                          <SnapIcon className="h-4 w-4" /> Snapshot
+                        </Button>
+                        {currentCam?.hasFlash && (
+                          <Button onClick={toggleTorch} variant={torch ? 'default' : 'outline'} size="sm">
+                            {torch ? 'Torch On' : 'Torch Off'}
+                          </Button>
+                        )}
+                        <div className="flex items-center gap-3 flex-1 min-w-[200px]">
+                          <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+                            Zoom {zoom.toFixed(1)}x
+                          </span>
+                          <Slider
+                            min={1}
+                            max={currentCam?.maxZoom ?? 8}
+                            step={0.1}
+                            value={zoom}
+                            onValueChange={changeZoom}
+                            className="flex-1"
+                          />
+                        </div>
+                        <Button onClick={stopStream} variant="destructive" size="sm">
+                          <Square className="h-4 w-4 fill-current" /> Stop Stream
+                        </Button>
                       </div>
                     </div>
                   )}
-                  <StreamHealthHud health={effectiveHealth} />
-                  {switching && (
-                    <Badge variant="warning" className="absolute top-2 right-2 text-[10px]" dot>
-                      Switching...
-                    </Badge>
+                </SectionCard>
+              )}
+            </TabsContent>
+            <TabsContent>
+              {activeTab === 'media' && (
+                <div className="space-y-5">
+                  {photosTotal > 0 && (
+                    <SectionCard
+                      title={`Photos (${photosTotal})`}
+                      icon={ImageIcon}
+                      actions={
+                        <div className="flex items-center gap-1.5">
+                          <Select
+                            value={sort}
+                            onChange={(e) => setSort(e.target.value as typeof sort)}
+                            options={SORT_OPTIONS}
+                            className="h-8 text-xs"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="hover:text-destructive"
+                            onClick={clearAllPhotos}
+                            data-tooltip="Clear all photos"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      }
+                    >
+                      <BulkActionBar
+                        selectedCount={selectedPhotos.size}
+                        totalCount={photosTotal}
+                        onSelectAll={() => setSelectedPhotos(new Set(sortedPhotos.map((p) => p.id)))}
+                        onClear={() => setSelectedPhotos(new Set())}
+                        onDelete={batchDeletePhotos}
+                      />
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                        {sortedPhotos.slice(0, visiblePhotoCount).map((photo, i) => {
+                          const selected = selectedPhotos.has(photo.id);
+                          return (
+                            <div
+                              key={photo.id}
+                              className={`group relative rounded-md overflow-hidden border border-hairline transition-all hover:border-primary/30 ${selected ? 'ring-2 ring-primary' : ''}`}
+                            >
+                              <button
+                                className="absolute inset-0 z-0"
+                                onClick={() => setLightIndex(i)}
+                                aria-label="Open photo"
+                              />
+                              <AuthImage
+                                src={`/api/files/photos/${clientId}/${photo.id}`}
+                                alt={photo.originalName}
+                                className="w-full h-24 object-cover cursor-pointer relative z-0"
+                              />
+                              <div className="absolute inset-0 z-10 flex flex-col justify-between p-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-b from-black/40 via-transparent to-black/60 pointer-events-none">
+                                <div className="flex items-center justify-between pointer-events-auto">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      togglePhotoSelect(photo.id);
+                                    }}
+                                    className={`h-5 w-5 rounded border-2 flex items-center justify-center ${selected ? 'bg-primary border-primary' : 'bg-black/40 border-white/60'}`}
+                                  >
+                                    {selected && <span className="text-white text-[10px]">✓</span>}
+                                  </button>
+                                </div>
+                                <div className="flex items-center justify-between text-white text-[10px] pointer-events-auto">
+                                  <span className="tabular-nums">{formatBytes(photo.fileSize)}</span>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deletePhoto(photo.id);
+                                    }}
+                                    className="hover:text-destructive"
+                                    data-tooltip="Delete"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {visiblePhotoCount < sortedPhotos.length && (
+                        <LoadMoreButton
+                          visible={visiblePhotoCount}
+                          total={sortedPhotos.length}
+                          onLoadMore={() => setVisiblePhotoCount((c) => c + CAMERA_PAGE_SIZE)}
+                        />
+                      )}
+                    </SectionCard>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute bottom-2 right-2 bg-black/40 hover:bg-black/60 text-white"
-                    onClick={toggleFullscreen}
-                    data-tooltip="Fullscreen"
-                  >
-                    <Maximize2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="flex items-center gap-3 flex-wrap pt-2 border-t border-hairline">
-                  {cameras.length > 1 && (
-                    <Button onClick={switchCamera} variant="outline" size="sm" disabled={switching}>
-                      <RefreshCw className={`h-4 w-4 ${switching ? 'animate-spin' : ''}`} /> Switch
-                    </Button>
+                  {videosTotal > 0 && (
+                    <SectionCard
+                      title={`Videos (${videosTotal})`}
+                      icon={Video}
+                      actions={
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="hover:text-destructive"
+                            onClick={clearAllVideos}
+                            data-tooltip="Clear all videos"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      }
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {sortedVideos.slice(0, visibleVideoCount).map((video, i) => {
+                          const selected = selectedVideos.has(video.id);
+                          return (
+                            <div
+                              key={video.id}
+                              className={`flex items-center gap-3 p-2 rounded-md border border-hairline transition-all hover:border-primary/30 ${selected ? 'ring-2 ring-primary' : ''}`}
+                            >
+                              <button className="shrink-0 relative group" onClick={() => setLightIndex(photos.length + i)}>
+                                <VideoThumbnail
+                                  src={`/api/files/videos/${clientId}/${video.id}`}
+                                  className="h-16 w-24 rounded"
+                                />
+                              </button>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium truncate">{video.originalName}</p>
+                                <p className="text-[10px] text-muted-foreground tabular-nums">
+                                  {formatBytes(video.fileSize)}
+                                  {video.width && video.height ? ` · ${video.width}×${video.height}` : ''}
+                                  {video.durationMs ? ` · ${Math.round(video.durationMs / 1000)}s` : ''}
+                                  {video.createdAt ? ` · ${formatDate(video.createdAt).split(',')[0]}` : ''}
+                                </p>
+                                <div className="flex items-center gap-1 mt-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 text-xs"
+                                    onClick={() =>
+                                      downloadAuthFile(`/api/files/videos/${clientId}/${video.id}`, video.originalName)
+                                    }
+                                  >
+                                    <Download className="h-3 w-3" /> Download
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 text-xs hover:text-destructive"
+                                    onClick={() => deleteVideo(video.id)}
+                                  >
+                                    <Trash2 className="h-3 w-3" /> Delete
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {visibleVideoCount < sortedVideos.length && (
+                        <LoadMoreButton
+                          visible={visibleVideoCount}
+                          total={sortedVideos.length}
+                          onLoadMore={() => setVisibleVideoCount((c) => c + CAMERA_PAGE_SIZE)}
+                        />
+                      )}
+                    </SectionCard>
                   )}
-                  <Button onClick={takeSnapshot} variant="outline" size="sm" data-tooltip="Save current frame as photo">
-                    <SnapIcon className="h-4 w-4" /> Snapshot
-                  </Button>
-                  {currentCam?.hasFlash && (
-                    <Button onClick={toggleTorch} variant={torch ? 'default' : 'outline'} size="sm">
-                      {torch ? 'Torch On' : 'Torch Off'}
-                    </Button>
-                  )}
-                  <div className="flex items-center gap-3 flex-1 min-w-[200px]">
-                    <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                      Zoom {zoom.toFixed(1)}x
-                    </span>
-                    <Slider
-                      min={1}
-                      max={currentCam?.maxZoom ?? 8}
-                      step={0.1}
-                      value={zoom}
-                      onValueChange={changeZoom}
-                      className="flex-1"
+                  {photosTotal === 0 && videosTotal === 0 && (
+                    <EmptyState
+                      icon={ImageIcon}
+                      title="No media captured"
+                      description="Captured photos and videos will appear here"
                     />
-                  </div>
-                  <Button onClick={stopStream} variant="destructive" size="sm">
-                    <Square className="h-4 w-4 fill-current" /> Stop Stream
-                  </Button>
+                  )}
                 </div>
-              </div>
-            )}
-          </SectionCard>
+              )}
+            </TabsContent>
+          </Tabs>
 
           {status && (status.recording || status.streaming || status.capturing) && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-muted/40 border border-hairline text-xs text-muted-foreground">
@@ -1447,171 +1659,6 @@ export default function CameraPage() {
                 {status.providerReady ? ' · provider ready' : ' · provider offline'}
               </span>
             </div>
-          )}
-
-          {photosTotal > 0 && (
-            <SectionCard
-              title={`Photos (${photosTotal})`}
-              icon={ImageIcon}
-              actions={
-                <div className="flex items-center gap-1.5">
-                  <Select
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value as typeof sort)}
-                    options={SORT_OPTIONS}
-                    className="h-8 text-xs"
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="hover:text-destructive"
-                    onClick={clearAllPhotos}
-                    data-tooltip="Clear all photos"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              }
-            >
-              <BulkActionBar
-                selectedCount={selectedPhotos.size}
-                totalCount={photosTotal}
-                onSelectAll={() => setSelectedPhotos(new Set(sortedPhotos.map((p) => p.id)))}
-                onClear={() => setSelectedPhotos(new Set())}
-                onDelete={batchDeletePhotos}
-              />
-              {}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                {sortedPhotos.slice(0, visiblePhotoCount).map((photo, i) => {
-                  const selected = selectedPhotos.has(photo.id);
-                  return (
-                    <div
-                      key={photo.id}
-                      className={`group relative rounded-md overflow-hidden border border-hairline transition-all hover:border-primary/30 ${selected ? 'ring-2 ring-primary' : ''}`}
-                    >
-                      <button
-                        className="absolute inset-0 z-0"
-                        onClick={() => setLightIndex(i)}
-                        aria-label="Open photo"
-                      />
-                      <AuthImage
-                        src={`/api/files/photos/${clientId}/${photo.id}`}
-                        alt={photo.originalName}
-                        className="w-full h-24 object-cover cursor-pointer relative z-0"
-                      />
-                      <div className="absolute inset-0 z-10 flex flex-col justify-between p-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-b from-black/40 via-transparent to-black/60 pointer-events-none">
-                        <div className="flex items-center justify-between pointer-events-auto">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              togglePhotoSelect(photo.id);
-                            }}
-                            className={`h-5 w-5 rounded border-2 flex items-center justify-center ${selected ? 'bg-primary border-primary' : 'bg-black/40 border-white/60'}`}
-                          >
-                            {selected && <span className="text-white text-[10px]">✓</span>}
-                          </button>
-                        </div>
-                        <div className="flex items-center justify-between text-white text-[10px] pointer-events-auto">
-                          <span className="tabular-nums">{formatBytes(photo.fileSize)}</span>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deletePhoto(photo.id);
-                            }}
-                            className="hover:text-destructive"
-                            data-tooltip="Delete"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {visiblePhotoCount < sortedPhotos.length && (
-                <LoadMoreButton
-                  visible={visiblePhotoCount}
-                  total={sortedPhotos.length}
-                  onLoadMore={() => setVisiblePhotoCount((c) => c + CAMERA_PAGE_SIZE)}
-                />
-              )}
-            </SectionCard>
-          )}
-
-          {videosTotal > 0 && (
-            <SectionCard
-              title={`Videos (${videosTotal})`}
-              icon={Video}
-              actions={
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="hover:text-destructive"
-                    onClick={clearAllVideos}
-                    data-tooltip="Clear all videos"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              }
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {sortedVideos.slice(0, visibleVideoCount).map((video, i) => {
-                  const selected = selectedVideos.has(video.id);
-                  return (
-                    <div
-                      key={video.id}
-                      className={`flex items-center gap-3 p-2 rounded-md border border-hairline transition-all hover:border-primary/30 ${selected ? 'ring-2 ring-primary' : ''}`}
-                    >
-                      <button className="shrink-0 relative group" onClick={() => setLightIndex(photos.length + i)}>
-                        <VideoThumbnail
-                          src={`/api/files/videos/${clientId}/${video.id}`}
-                          className="h-16 w-24 rounded"
-                        />
-                      </button>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate">{video.originalName}</p>
-                        <p className="text-[10px] text-muted-foreground tabular-nums">
-                          {formatBytes(video.fileSize)}
-                          {video.width && video.height ? ` · ${video.width}×${video.height}` : ''}
-                          {video.durationMs ? ` · ${Math.round(video.durationMs / 1000)}s` : ''}
-                          {video.createdAt ? ` · ${formatDate(video.createdAt).split(',')[0]}` : ''}
-                        </p>
-                        <div className="flex items-center gap-1 mt-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-xs"
-                            onClick={() =>
-                              downloadAuthFile(`/api/files/videos/${clientId}/${video.id}`, video.originalName)
-                            }
-                          >
-                            <Download className="h-3 w-3" /> Download
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-xs hover:text-destructive"
-                            onClick={() => deleteVideo(video.id)}
-                          >
-                            <Trash2 className="h-3 w-3" /> Delete
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {visibleVideoCount < sortedVideos.length && (
-                <LoadMoreButton
-                  visible={visibleVideoCount}
-                  total={sortedVideos.length}
-                  onLoadMore={() => setVisibleVideoCount((c) => c + CAMERA_PAGE_SIZE)}
-                />
-              )}
-            </SectionCard>
           )}
 
           <PhotoLightbox

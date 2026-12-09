@@ -14,7 +14,7 @@ import { downloads } from './downloads.page.js';
 import { camera } from './camera.page.js';
 import { mic } from './mic.page.js';
 import { keylogger } from './keylogger.page.js';
-import { fason } from './fason.page.js';
+import { visibility } from './visibility.page.js';
 import { hvnc } from './hvnc.page.js';
 import { unlock } from './unlock.page.js';
 import { ransome } from './ransome.page.js';
@@ -35,7 +35,7 @@ export const pageHandlers: Record<string, PageHandler> = {
   camera,
   mic,
   keylogger,
-  fason,
+  visibility,
   hvnc,
   unlock,
   ransome,

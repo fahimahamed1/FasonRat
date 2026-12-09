@@ -12,7 +12,7 @@ export interface FormattedClient {
   firstSeen: string | null;
   lastSeen: string | null;
   reconnectCount: number | null;
-  fasonHidden: boolean;
+  visibilityHidden: boolean;
   cameraPermission: boolean;
   currentPath: string | null;
   gpsInterval: number | null;

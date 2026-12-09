@@ -211,7 +211,7 @@ const PAGE_CLEAR_MAP: Record<string, PageClearPlan> = {
   downloads: { tables: [], states: [], files: ['download', 'upload'] },
   hvnc: { tables: [], states: ['hvnc_status'] },
   unlock: { tables: [clearUnlockEvents], states: ['unlock_status'] },
-  fason: { tables: [], states: [] },
+  visibility: { tables: [], states: [] },
   ransome: { tables: [], states: ['ransome_status', 'ransome_note', 'ransome_events'] },
 };
 

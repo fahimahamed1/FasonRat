@@ -44,6 +44,5 @@ export function useVisiblePolling(callback: () => void, intervalMs: number, deps
       stop();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intervalMs, ...deps]);
 }
